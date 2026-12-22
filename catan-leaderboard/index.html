@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cities &amp; Knights leaderboard</title>
+<meta name="claude:search" content="A shared leaderboard for a six-player Settlers of Catan Cities and Knights group. Log each game's victory points, metropolises and Defender of Catan awards per player, then see standings by wins, Elo rating, average points and form. Styled after the Catan board: a wooden table, parchment cards and number-token ranks. Also called a Catan scoreboard, game tracker or standings table.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Palette drawn from the board: table wood, ocean, parchment tokens, terrain hexes. */
+  --wood:#4a2e1a;
+  --wood-deep:#2f1c0f;
+  --ocean:#3f8fc4;
+  --parchment:#f4e9d2;
+  --parchment-deep:#e4d3b0;
+  --ink:#2a1d12;
+  --ink-soft:#6b5742;
+  --token-red:#b8201e;
+  --wheat:#d9a93a;
+  --forest:#2e7d3b;
+  --font-display:"Cinzel", "Trajan Pro", Georgia, serif;
+  --font-body:"Alegreya Sans", "Gill Sans", "Segoe UI", sans-serif;
+  /* Layout: one centered column of parchment cards on the wood table, nav as a pinned bar. */
+  color-scheme: light;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(255,220,160,.18), transparent 55%),
+    repeating-linear-gradient(90deg, rgba(0,0,0,.06) 0 2px, transparent 2px 38px),
+    linear-gradient(var(--wood), var(--wood-deep));
+  color:var(--ink);
+  font-family:var(--font-body);
+  font-size:17px;
+  line-height:1.4;
+}
+.wrap{max-width:1040px;margin:0 auto;padding:16px 16px 56px}
+claude-header{display:block}
+.top{display:flex;align-items:center;flex-wrap:wrap;gap:12px 18px;padding:8px 0 14px;color:var(--parchment)}
+.top h1{font-family:var(--font-display);font-weight:700;font-size:clamp(20px,3.2vw,30px);letter-spacing:.04em;margin:0;text-wrap:balance}
+.top h1 small{display:block;font-family:var(--font-body);font-weight:400;font-size:14px;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+nav{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+nav a{color:var(--parchment);text-decoration:none;padding:8px 14px;border-radius:999px;border:1px solid rgba(244,233,210,.35);font-weight:500}
+nav a[aria-current="page"]{background:var(--parchment);color:var(--ink);border-color:var(--parchment)}
+nav a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--ocean);outline-offset:2px}
+.tools{display:flex;align-items:center;gap:8px}
+claude-share,claude-people{--claude-color:var(--parchment);--claude-background:rgba(255,255,255,.08);--claude-radius:999px}
+
+.status{color:var(--parchment);opacity:.85;font-size:15px;margin:0 0 12px;min-height:1.4em}
+.status.warn{opacity:1;background:rgba(184,32,30,.25);padding:8px 12px;border-radius:8px}
+
+.card{
+  background:var(--parchment);
+  border-radius:14px;
+  box-shadow:0 10px 30px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.5);
+  padding:18px 20px;
+  margin-bottom:18px;
+}
+.card h2{font-family:var(--font-display);font-size:18px;letter-spacing:.06em;margin:0 0 12px;text-wrap:balance}
+.card h2 span{font-family:var(--font-body);font-weight:400;letter-spacing:0;color:var(--ink-soft);font-size:15px;margin-left:8px}
+.view{display:none}.view.on{display:block}
+
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+.tile{background:var(--parchment);border-radius:12px;padding:12px 14px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+.tile .k{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-soft)}
+.tile .v{font-family:var(--font-display);font-size:26px;font-weight:700;line-height:1.1;margin-top:4px;font-variant-numeric:tabular-nums}
+.tile .s{font-size:14px;color:var(--ink-soft);margin-top:2px}
+
+.tablewrap{overflow-x:auto;margin:0 -8px}
+table{border-collapse:collapse;width:100%;min-width:640px;font-variant-numeric:tabular-nums}
+th,td{padding:9px 8px;text-align:right;border-bottom:1px solid var(--parchment-deep);white-space:nowrap}
+th{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);font-weight:600}
+th.l,td.l{text-align:left}
+th[data-sort]{cursor:pointer;user-select:none}
+th[data-sort]:hover{color:var(--ink)}
+th[aria-sort]{color:var(--ink)}
+th[aria-sort="descending"]::after{content:" ▾"}
+tr.me td{background:rgba(63,143,196,.08)}
+tbody tr:last-child td{border-bottom:0}
+
+.token{
+  display:inline-flex;flex-direction:column;align-items:center;justify-content:center;
+  width:44px;height:44px;border-radius:50%;
+  background:#fbf3e1;box-shadow:0 2px 0 rgba(0,0,0,.25), inset 0 0 0 2px #e9dcc0;
+  font-family:var(--font-display);font-weight:700;font-size:18px;line-height:1;color:var(--ink);
+}
+.token.hot{color:var(--token-red)}
+.token .pips{display:flex;gap:2px;margin-top:2px;height:4px}
+.token .pips i{width:3px;height:3px;border-radius:50%;background:currentColor;display:block}
+.player{display:flex;align-items:center;gap:10px;min-width:0}
+.swatch{width:14px;height:14px;border-radius:3px;flex:0 0 auto;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.pname{font-weight:700;font-size:17px}
+.form{display:inline-flex;gap:3px;vertical-align:middle}
+.form i{width:9px;height:9px;border-radius:50%;display:block;background:var(--parchment-deep);box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.form i.w{background:var(--wheat)}
+.form i.l{background:#c9b891}
+.muted{color:var(--ink-soft)}
+.empty{color:var(--ink-soft);padding:12px 0}
+
+button{
+  font:inherit;font-weight:600;border:0;border-radius:9px;padding:10px 16px;cursor:pointer;
+  background:var(--ocean);color:#fff;box-shadow:0 2px 0 rgba(0,0,0,.25);
+}
+button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink-soft)}
+button.danger{background:var(--token-red)}
+button.small{padding:6px 10px;font-size:14px}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{font:inherit;color:var(--ink);background:#fff;border:1.5px solid var(--parchment-deep);border-radius:8px;padding:8px 10px;min-width:0;width:100%}
+input[type=number]{width:72px;text-align:right}
+input[type=radio]{width:auto}
+textarea{resize:vertical}
+label.f{display:block;font-size:14px;color:var(--ink-soft);font-weight:600;margin-bottom:4px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+.row>*{flex:1 1 160px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.hint{font-size:14px;color:var(--ink-soft)}
+
+.scoregrid{max-width:620px;display:grid;grid-template-columns:minmax(120px,1fr) 70px 70px 70px 60px;gap:8px 10px;align-items:center;margin:12px 0}
+.scoregrid .h{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);font-weight:600;text-align:right}
+.scoregrid .h:first-child{text-align:left}
+.scoregrid .n{display:flex;align-items:center;gap:8px;min-width:0}
+.scoregrid .n span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scoregrid .w{text-align:center}
+.scoregrid input[type=number]{width:100%}
+@media (max-width:520px){
+  .scoregrid{grid-template-columns:minmax(90px,1fr) 58px 58px 58px 44px;gap:6px}
+  .scoregrid input[type=number]{padding:8px 6px}
+  .top h1 small{display:none}
+}
+
+.games{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.game{border:1px solid var(--parchment-deep);border-radius:10px;padding:10px 12px;background:rgba(255,255,255,.35)}
+.game .hd{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.game .date{font-family:var(--font-display);font-weight:700;letter-spacing:.03em}
+.game .win{display:inline-flex;align-items:center;gap:6px;font-weight:700}
+.game .win::before{content:"";width:12px;height:12px;border-radius:3px;background:var(--c, #999)}
+.game .bd{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--parchment-deep);border-radius:999px;padding:3px 10px;font-size:15px;font-variant-numeric:tabular-nums}
+.chip b{font-weight:700}
+.chip .sw{width:10px;height:10px;border-radius:2px;display:inline-block}
+.chip .x{color:var(--ink-soft);font-size:13px}
+.game .ft{display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap}
+.game .note{color:var(--ink-soft);font-style:italic;flex:1 1 200px}
+
+.players{display:grid;gap:8px}
+.prow{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center}
+.prow input[type=color]{width:28px;height:28px;padding:0;border:0;background:none;cursor:pointer}
+.dialog{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}
+.dialog.on{display:flex}
+.dialog .card{max-width:420px;width:100%;margin:0}
+@media (prefers-reduced-motion:no-preference){.card{transition:transform .15s ease}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <claude-header>
+    <div class="top">
+      <h1>Cities &amp; Knights leaderboard<small>Settlers of Catan · 6 players · to 13 points</small></h1>
+      <nav aria-label="Views">
+        <a href="#standings" data-view="standings">Standings</a>
+        <a href="#games" data-view="games">Games</a>
+        <a href="#log" data-view="log">Log a game</a>
+        <a href="#players" data-view="players">Players</a>
+      </nav>
+      <div class="tools"><claude-people></claude-people><claude-share></claude-share></div>
+    </div>
+  </claude-header>
+  <p class="status" id="status">Connecting to the shared record…</p>
+
+  <section class="view" id="view-standings">
+    <div class="tiles" id="tiles"></div>
+    <div class="card">
+      <h2>Standings <span id="standings-sub"></span></h2>
+      <div class="tablewrap">
+        <table id="standings">
+          <thead><tr>
+            <th class="l">Rank</th>
+            <th class="l">Player</th>
+            <th data-sort="wins" title="Games won">Wins</th>
+            <th data-sort="games" title="Games played">GP</th>
+            <th data-sort="winRate" title="Wins divided by games played">Win %</th>
+            <th data-sort="elo" title="Elo rating from every pairwise result, starting at 1000">Elo</th>
+            <th data-sort="avgVp" title="Average victory points per game">Avg VP</th>
+            <th data-sort="bestVp" title="Best single-game victory points">Best</th>
+            <th data-sort="metros" title="Metropolises held at game end, all games">Metros</th>
+            <th data-sort="defender" title="Defender of Catan victory points earned, all games">Defender</th>
+            <th class="l" title="Last five games, newest on the right. Gold is a win, tan a loss.">Form</th>
+          </tr></thead>
+          <tbody id="standings-body"></tbody>
+        </table>
+      </div>
+      <p class="hint" id="standings-hint">Click a column heading to sort. Ties on the main column break by Elo. The pips under a rank count that player's wins.</p>
+    </div>
+  </section>
+
+  <section class="view" id="view-games">
+    <div class="card">
+      <h2>Game log <span id="games-sub"></span></h2>
+      <ul class="games" id="games-list"></ul>
+    </div>
+  </section>
+
+  <section class="view" id="view-log">
+    <div class="card">
+      <h2 id="log-title">Log a game</h2>
+      <form id="log-form">
+        <div class="row">
+          <div><label class="f" for="g-date">Date played</label><input type="date" id="g-date" required></div>
+          <div><label class="f" for="g-target">Points to win</label><input type="number" id="g-target" min="10" max="20" value="13"></div>
+        </div>
+        <p class="hint" style="margin:14px 0 0">Enter final victory points for everyone who played. Leave VP blank for anyone who sat out. Metros is the number of metropolises held at the end (0 to 3); Defender is the Defender of Catan victory points earned. Both are already counted in VP; they are tracked here for bragging rights.</p>
+        <div class="scoregrid" id="scoregrid"></div>
+        <div><label class="f" for="g-notes">Notes</label><textarea id="g-notes" rows="2" placeholder="Barbarians sacked the coast twice. Robber camped on the 8 all night."></textarea></div>
+        <div class="actions">
+          <button type="submit" id="g-save">Save game</button>
+          <button type="button" class="ghost" id="g-cancel" hidden>Cancel edit</button>
+          <span class="hint" id="g-msg"></span>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section class="view" id="view-players">
+    <div class="card">
+      <h2>Players <span>name, colour and seating order</span></h2>
+      <div class="players" id="players-list"></div>
+      <div class="actions">
+        <button type="button" class="ghost" id="p-add">Add player</button>
+        <span class="hint">Changes save as you type. Removing a player keeps their past games in the log.</span>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="dialog" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+  <div class="card">
+    <h2 id="dlg-title">Delete this game?</h2>
+    <p id="dlg-body" class="muted"></p>
+    <div class="actions"><button type="button" class="danger" id="dlg-ok">Delete</button><button type="button" class="ghost" id="dlg-cancel">Keep it</button></div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const CATAN_COLORS=["#c0392b","#2a6db5","#f2f2f2","#e67e22","#27ae60","#7b4a2d"];
+const VIEWS=["standings","games","log","players"];
+
+let db=null, canWrite=true;
+let players=[], games=[];
+let sortKey="wins";
+let editingId=null;
+let draft=null;            // unsaved form values kept across hot reloads
+let confirmFn=null;
+let loaded={players:false,games:false};
+
+// ---------- state kept across republishes ----------
+function snapshot(){ return {draft:readForm(), editingId, sortKey}; }
+window.claude?.hot?.snapshot?.(snapshot);
+
+function start(saved){
+  if(saved&&saved.draft) draft=saved.draft;
+  if(saved&&saved.editingId) editingId=saved.editingId;
+  if(saved&&saved.sortKey) sortKey=saved.sortKey;
+  $("g-date").value=(draft&&draft.date)||todayISO();
+  if(draft&&draft.target) $("g-target").value=draft.target;
+  if(draft&&draft.notes) $("g-notes").value=draft.notes;
+  route();
+  addEventListener("hashchange",route);
+  bindUI();
+  renderAll();
+  connect();
+}
+if(window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data??{});
+
+function todayISO(){const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);}
+
+// ---------- routing ----------
+function route(){
+  let v=(location.hash||"#standings").slice(1);
+  if(!VIEWS.includes(v)) v="standings";
+  VIEWS.forEach(x=>$("view-"+x).classList.toggle("on",x===v));
+  document.querySelectorAll("nav a").forEach(a=>{
+    if(a.dataset.view===v) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current");
+  });
+  if(v==="log") renderScoreGrid();
+}
+
+// ---------- database ----------
+async function connect(){
+  const timer=setTimeout(()=>{ if(!loaded.players||!loaded.games) setStatus("Still waiting for the shared record. Check your connection, or keep this tab open.",true); },10000);
+  try{ db=await window.claude?.use?.("db"); }catch(e){ db=null; }
+  if(!db){
+    clearTimeout(timer);
+    canWrite=false;
+    setStatus("Read-only: sign in to claude.ai to see and record games.",true);
+    renderAll();
+    return;
+  }
+  const onErr=e=>{ clearTimeout(timer); setStatus("Could not read the shared record: "+(e&&e.message?e.message:"unknown error"),true); };
+  db.collection("players").onSnapshot(snap=>{
+    players=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order??0)-(b.order??0)||String(a.name).localeCompare(String(b.name)));
+    loaded.players=true; if(loaded.games){clearTimeout(timer);setStatus("");}
+    renderAll();
+  },onErr);
+  db.collection("games").onSnapshot(snap=>{
+    games=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.playedAt).localeCompare(String(b.playedAt))||String(a.createdAt||"").localeCompare(String(b.createdAt||"")));
+    loaded.games=true; if(loaded.players){clearTimeout(timer);setStatus("");}
+    renderAll();
+  },onErr);
+}
+function setStatus(msg,warn){ const s=$("status"); s.textContent=msg; s.classList.toggle("warn",!!warn); }
+function writeFailed(e){
+  const m=e&&e.message?e.message:String(e);
+  if(/permission|denied|not_granted|not_writer|forbidden/i.test(m)){ canWrite=false; setStatus("You can see the record but not change it. Ask the owner to make you a contributor.",true); renderAll(); }
+  else setStatus("Save failed: "+m,true);
+}
+function newId(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+
+// ---------- stats ----------
+function computeStats(){
+  const byId={}; players.forEach(p=>byId[p.id]={player:p,games:0,wins:0,vpTotal:0,bestVp:0,metros:0,defender:0,elo:1000,form:[],streak:0});
+  for(const g of games){
+    const rows=(g.players||[]).filter(r=>r&&r.vp!=null&&byId[r.id]);
+    for(const r of rows){
+      const s=byId[r.id]; s.games++; s.vpTotal+=+r.vp||0; s.bestVp=Math.max(s.bestVp,+r.vp||0);
+      s.metros+=+r.metros||0; s.defender+=+r.defender||0;
+      const won=g.winner===r.id; if(won) s.wins++;
+      s.form.push(won); s.streak=won?(s.streak>=0?s.streak+1:1):(s.streak<=0?s.streak-1:-1);
+    }
+    // Multiplayer Elo: every pair in the game plays a mini-match; the winner beats everyone.
+    const n=rows.length; if(n<2) continue;
+    const K=32/(n-1); const delta={};
+    for(let i=0;i<n;i++) for(let j=i+1;j<n;j++){
+      const a=rows[i],b=rows[j]; const ra=byId[a.id].elo, rb=byId[b.id].elo;
+      const ea=1/(1+Math.pow(10,(rb-ra)/400));
+      let sa; if(g.winner===a.id) sa=1; else if(g.winner===b.id) sa=0; else sa=(+a.vp>+b.vp)?1:(+a.vp<+b.vp)?0:0.5;
+      delta[a.id]=(delta[a.id]||0)+K*(sa-ea); delta[b.id]=(delta[b.id]||0)+K*((1-sa)-(1-ea));
+    }
+    for(const id in delta) byId[id].elo+=delta[id];
+  }
+  return Object.values(byId).map(s=>({...s,winRate:s.games?s.wins/s.games:0,avgVp:s.games?s.vpTotal/s.games:0}));
+}
+
+// ---------- render ----------
+function renderAll(){
+  renderTiles(); renderStandings(); renderGames(); renderPlayers();
+  const a=document.activeElement; const typing=a&&a.closest&&a.closest("#scoregrid");
+  if(!typing) renderScoreGrid();
+}
+
+function renderTiles(){
+  const stats=computeStats();
+  const played=games.length;
+  const leader=stats.filter(s=>s.games).sort((a,b)=>b.wins-a.wins||b.elo-a.elo)[0];
+  const topElo=stats.filter(s=>s.games).sort((a,b)=>b.elo-a.elo)[0];
+  const last=games[games.length-1];
+  const lastWinner=last&&players.find(p=>p.id===last.winner);
+  const hot=stats.filter(s=>s.streak>=2).sort((a,b)=>b.streak-a.streak)[0];
+  const tiles=[
+    {k:"Games played",v:played,s:played?`since ${fmtDate(games[0].playedAt)}`:"none yet"},
+    {k:"Most wins",v:leader?leader.player.name:"—",s:leader?`${leader.wins} of ${leader.games}`:"log a game to start"},
+    {k:"Top Elo",v:topElo?Math.round(topElo.elo):"—",s:topElo?topElo.player.name:""},
+    {k:"Last game",v:lastWinner?lastWinner.name:"—",s:last?`won on ${fmtDate(last.playedAt)}`:""},
+    {k:"Hot streak",v:hot?hot.player.name:"—",s:hot?`${hot.streak} wins in a row`:"nobody on a run"}
+  ];
+  $("tiles").innerHTML=tiles.map(t=>`<div class="tile"><div class="k">${esc(t.k)}</div><div class="v">${esc(t.v)}</div><div class="s">${esc(t.s)}</div></div>`).join("");
+}
+
+function renderStandings(){
+  const stats=computeStats();
+  const key=sortKey;
+  stats.sort((a,b)=>(b[key]-a[key])||(b.elo-a.elo)||(b.wins-a.wins)||a.player.name.localeCompare(b.player.name));
+  document.querySelectorAll("#standings th[data-sort]").forEach(th=>{ if(th.dataset.sort===key) th.setAttribute("aria-sort","descending"); else th.removeAttribute("aria-sort"); });
+  const body=$("standings-body");
+  if(!players.length){ body.innerHTML=`<tr><td colspan="11" class="l empty">No players yet. Add them under Players.</td></tr>`; $("standings-sub").textContent=""; return; }
+  const maxVal=Math.max(...stats.map(s=>s[key]));
+  body.innerHTML=stats.map((s,i)=>{
+    const rank=i+1;
+    const pips=Math.min(s.wins,6);
+    const hot=rank===1&&s.games>0;
+    return `<tr>
+      <td class="l"><span class="token${hot?" hot":""}" title="Rank ${rank}, ${s.wins} wins">${rank}<span class="pips">${"<i></i>".repeat(pips)}</span></span></td>
+      <td class="l"><div class="player"><span class="swatch" style="background:${esc(s.player.color||"#999")}"></span><span class="pname">${esc(s.player.name)}</span></div></td>
+      <td>${s.wins}</td>
+      <td>${s.games}</td>
+      <td>${s.games?Math.round(s.winRate*100)+"%":"—"}</td>
+      <td>${Math.round(s.elo)}</td>
+      <td>${s.games?s.avgVp.toFixed(1):"—"}</td>
+      <td>${s.games?s.bestVp:"—"}</td>
+      <td>${s.metros}</td>
+      <td>${s.defender}</td>
+      <td class="l"><span class="form" aria-label="${esc(formLabel(s.form))}">${formDots(s.form)}</span></td>
+    </tr>`;
+  }).join("");
+  const labels={wins:"wins",games:"games played",winRate:"win rate",elo:"Elo",avgVp:"average VP",bestVp:"best game",metros:"metropolises",defender:"Defender of Catan"};
+  $("standings-sub").textContent=`sorted by ${labels[key]||key}`;
+}
+function formDots(form){ const last=form.slice(-5); const pad=5-last.length; return "<i></i>".repeat(pad)+last.map(w=>`<i class="${w?"w":"l"}"></i>`).join(""); }
+function formLabel(form){ const last=form.slice(-5); return last.length?("Last games: "+last.map(w=>w?"win":"loss").join(", ")):"No games yet"; }
+
+function fmtDate(iso){ if(!iso) return ""; const [y,m,d]=String(iso).split("-").map(Number); if(!y) return iso; return new Date(y,m-1,d).toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"}); }
+
+function renderGames(){
+  const list=$("games-list");
+  $("games-sub").textContent=games.length?`${games.length} game${games.length===1?"":"s"}, newest first`:"";
+  if(!games.length){ list.innerHTML=`<li class="empty">No games logged yet. Use “Log a game” after your next session.</li>`; return; }
+  const pmap={}; players.forEach(p=>pmap[p.id]=p);
+  list.innerHTML=games.slice().reverse().map(g=>{
+    const rows=(g.players||[]).filter(r=>r&&r.vp!=null).slice().sort((a,b)=>(+b.vp)-(+a.vp));
+    const w=pmap[g.winner]||{name:"Unknown",color:"#999"};
+    return `<li class="game" data-id="${esc(g.id)}">
+      <div class="hd"><span class="date">${esc(fmtDate(g.playedAt))}</span><span class="win" style="--c:${esc(w.color||"#999")}">${esc(w.name)} won</span><span class="muted">to ${esc(g.target||13)}</span></div>
+      <div class="bd">${rows.map(r=>{const p=pmap[r.id]||{name:"Former player",color:"#999"};const x=[];if(+r.metros)x.push(`${+r.metros} metro${+r.metros===1?"":"s"}`);if(+r.defender)x.push(`${+r.defender} def`);return `<span class="chip"><span class="sw" style="background:${esc(p.color||"#999")}"></span>${esc(p.name)} <b>${esc(r.vp)}</b>${x.length?`<span class="x">${esc(x.join(", "))}</span>`:""}</span>`;}).join("")}</div>
+      <div class="ft">${g.notes?`<span class="note">${esc(g.notes)}</span>`:""}${canWrite?`<button type="button" class="ghost small" data-edit="${esc(g.id)}">Edit</button><button type="button" class="ghost small" data-del="${esc(g.id)}">Delete</button>`:""}</div>
+    </li>`;
+  }).join("");
+}
+
+function renderPlayers(){
+  const el=$("players-list");
+  if(!players.length){ el.innerHTML=`<p class="empty">No players yet. Add the six of you below.</p>`; }
+  else el.innerHTML=players.map(p=>`<div class="prow" data-id="${esc(p.id)}">
+      <input type="color" value="${esc(p.color||"#999999")}" aria-label="Colour for ${esc(p.name)}" data-color ${canWrite?"":"disabled"}>
+      <input type="text" value="${esc(p.name)}" aria-label="Player name" data-name maxlength="40" ${canWrite?"":"disabled"}>
+      <span style="display:flex;gap:6px"><button type="button" class="ghost small" data-up title="Move up">↑</button><button type="button" class="ghost small" data-down title="Move down">↓</button><button type="button" class="ghost small" data-remove ${canWrite?"":"disabled"}>Remove</button></span>
+    </div>`).join("");
+  $("p-add").disabled=!canWrite;
+}
+
+function renderScoreGrid(){
+  const grid=$("scoregrid");
+  const d=draft||{};
+  if(!players.length){ grid.innerHTML=`<p class="empty" style="grid-column:1/-1">Add players first, under Players.</p>`; return; }
+  grid.innerHTML=`<div class="h">Player</div><div class="h">VP</div><div class="h">Metros</div><div class="h">Defender</div><div class="h" style="text-align:center">Winner</div>`+
+    players.map(p=>{const r=(d.rows&&d.rows[p.id])||{};return `<div class="n"><span class="swatch" style="background:${esc(p.color||"#999")}"></span><span>${esc(p.name)}</span></div>
+      <input type="number" min="0" max="30" inputmode="numeric" data-vp="${esc(p.id)}" id="vp-${esc(p.id)}" value="${r.vp??""}" aria-label="Victory points for ${esc(p.name)}">
+      <input type="number" min="0" max="3" inputmode="numeric" data-metros="${esc(p.id)}" id="me-${esc(p.id)}" value="${r.metros??""}" placeholder="0" aria-label="Metropolises for ${esc(p.name)}">
+      <input type="number" min="0" max="10" inputmode="numeric" data-defender="${esc(p.id)}" id="de-${esc(p.id)}" value="${r.defender??""}" placeholder="0" aria-label="Defender points for ${esc(p.name)}">
+      <div class="w"><input type="radio" name="winner" value="${esc(p.id)}" id="wn-${esc(p.id)}" ${d.winner===p.id?"checked":""} aria-label="${esc(p.name)} won"></div>`;}).join("");
+  $("g-save").disabled=!canWrite;
+  $("g-msg").textContent=canWrite?"":"Read-only: you cannot save games.";
+}
+
+// ---------- form ----------
+function readForm(){
+  const rows={};
+  document.querySelectorAll("#scoregrid [data-vp]").forEach(i=>{
+    const id=i.dataset.vp; const me=$("me-"+id), de=$("de-"+id);
+    rows[id]={vp:i.value===""?null:+i.value, metros:me&&me.value!==""?+me.value:null, defender:de&&de.value!==""?+de.value:null};
+  });
+  const w=document.querySelector('#scoregrid input[name=winner]:checked');
+  return {date:$("g-date").value, target:$("g-target").value, notes:$("g-notes").value, rows, winner:w?w.value:null, manualWinner:draft?draft.manualWinner:false};
+}
+function syncWinner(){
+  // Winner follows the single highest VP until someone picks a winner by hand.
+  if(draft&&draft.manualWinner) return;
+  const rows=readForm().rows; let best=-1, bestId=null, tie=false;
+  for(const id in rows){ const v=rows[id].vp; if(v==null) continue; if(v>best){best=v;bestId=id;tie=false;} else if(v===best) tie=true; }
+  document.querySelectorAll('#scoregrid input[name=winner]').forEach(r=>r.checked=(!tie&&r.value===bestId));
+}
+function resetForm(){
+  editingId=null; draft=null;
+  $("g-date").value=todayISO(); $("g-target").value=13; $("g-notes").value="";
+  $("log-title").textContent="Log a game"; $("g-cancel").hidden=true; $("g-save").textContent="Save game";
+  renderScoreGrid();
+}
+function loadGame(g){
+  editingId=g.id;
+  const rows={}; (g.players||[]).forEach(r=>rows[r.id]={vp:r.vp,metros:r.metros??null,defender:r.defender??null});
+  draft={date:g.playedAt,target:g.target||13,notes:g.notes||"",rows,winner:g.winner,manualWinner:true};
+  $("g-date").value=g.playedAt; $("g-target").value=g.target||13; $("g-notes").value=g.notes||"";
+  $("log-title").textContent="Edit game from "+fmtDate(g.playedAt); $("g-cancel").hidden=false; $("g-save").textContent="Save changes";
+  location.hash="#log"; renderScoreGrid();
+}
+async function saveGame(ev){
+  ev.preventDefault();
+  if(!db||!canWrite) return;
+  const f=readForm();
+  const rows=Object.entries(f.rows).filter(([,r])=>r.vp!=null).map(([id,r])=>({id,vp:r.vp,metros:r.metros||0,defender:r.defender||0}));
+  const msg=$("g-msg");
+  if(!f.date){ msg.textContent="Pick the date the game was played."; return; }
+  if(rows.length<2){ msg.textContent="Enter victory points for at least two players."; return; }
+  if(!f.winner||!rows.some(r=>r.id===f.winner)){ msg.textContent="Choose the winner (needed when scores tie)."; return; }
+  const win=rows.find(r=>r.id===f.winner); const target=+f.target||13;
+  if(win.vp<target&&!confirmSoft(`${playerName(win.id)} is marked the winner with ${win.vp} VP, under the ${target} needed. Save anyway?`)) return;
+  const doc={playedAt:f.date,target,players:rows,winner:f.winner,notes:String(f.notes||"").slice(0,500),createdAt:new Date().toISOString()};
+  const id=editingId||newId();
+  if(editingId){ const old=games.find(g=>g.id===editingId); if(old&&old.createdAt) doc.createdAt=old.createdAt; doc.updatedAt=new Date().toISOString(); }
+  $("g-save").disabled=true; msg.textContent="Saving…";
+  try{ await db.doc("games/"+id).set(doc); msg.textContent=""; resetForm(); location.hash="#games"; }
+  catch(e){ writeFailed(e); msg.textContent="Not saved."; }
+  finally{ $("g-save").disabled=!canWrite; }
+}
+let softOk=false;
+function confirmSoft(text){ if(softOk){softOk=false;return true;} $("g-msg").textContent=text+" Press Save again to confirm."; softOk=true; return false; }
+function playerName(id){ const p=players.find(p=>p.id===id); return p?p.name:"Unknown"; }
+
+// ---------- players ----------
+const pending={};
+function savePlayerSoon(id,patch){
+  if(!db||!canWrite) return;
+  pending[id]=Object.assign(pending[id]||{},patch);
+  clearTimeout(savePlayerSoon.t); savePlayerSoon.t=setTimeout(async()=>{
+    const batch=Object.entries(pending); for(const k in pending) delete pending[k];
+    for(const [pid,p] of batch){ try{ await db.doc("players/"+pid).update(p); }catch(e){ writeFailed(e); } }
+  },500);
+}
+async function addPlayer(){
+  if(!db||!canWrite) return;
+  const id=newId(); const order=players.length?Math.max(...players.map(p=>p.order??0))+1:0;
+  const color=CATAN_COLORS[players.length%CATAN_COLORS.length];
+  try{ await db.doc("players/"+id).set({name:"Player "+(players.length+1),color,order,createdAt:new Date().toISOString()}); }catch(e){ writeFailed(e); }
+}
+async function movePlayer(id,dir){
+  const i=players.findIndex(p=>p.id===id); const j=i+dir; if(i<0||j<0||j>=players.length) return;
+  const a=players[i], b=players[j];
+  const oa=a.order??i, ob=b.order??j;
+  try{ await db.doc("players/"+a.id).update({order:ob===oa?oa+dir:ob}); await db.doc("players/"+b.id).update({order:oa}); }catch(e){ writeFailed(e); }
+}
+
+// ---------- dialog ----------
+function ask(title,body,fn){ $("dlg-title").textContent=title; $("dlg-body").textContent=body; confirmFn=fn; $("dialog").classList.add("on"); $("dlg-cancel").focus(); }
+function closeDialog(){ $("dialog").classList.remove("on"); confirmFn=null; }
+
+// ---------- events ----------
+function bindUI(){
+  document.querySelectorAll("#standings th[data-sort]").forEach(th=>th.addEventListener("click",()=>{ sortKey=th.dataset.sort; renderStandings(); }));
+  $("log-form").addEventListener("submit",saveGame);
+  $("g-cancel").addEventListener("click",resetForm);
+  $("scoregrid").addEventListener("input",e=>{
+    if(e.target.matches("[data-vp]")) syncWinner();
+    draft=readForm(); $("g-msg").textContent=""; softOk=false;
+  });
+  $("scoregrid").addEventListener("change",e=>{ if(e.target.matches("input[name=winner]")){ draft=readForm(); draft.manualWinner=true; } });
+  ["g-date","g-target","g-notes"].forEach(id=>$(id).addEventListener("input",()=>{ draft=readForm(); }));
+  $("games-list").addEventListener("click",e=>{
+    const ed=e.target.closest("[data-edit]"), del=e.target.closest("[data-del]");
+    if(ed){ const g=games.find(x=>x.id===ed.dataset.edit); if(g) loadGame(g); }
+    if(del){ const g=games.find(x=>x.id===del.dataset.del); if(!g) return;
+      ask("Delete this game?",`${fmtDate(g.playedAt)}, won by ${playerName(g.winner)}. Standings and Elo will be recalculated without it.`,async()=>{ try{ await db.doc("games/"+g.id).delete(); }catch(err){ writeFailed(err); } });
+    }
+  });
+  $("dlg-ok").addEventListener("click",()=>{ const f=confirmFn; closeDialog(); if(f) f(); });
+  $("dlg-cancel").addEventListener("click",closeDialog);
+  $("dialog").addEventListener("click",e=>{ if(e.target===$("dialog")) closeDialog(); });
+  addEventListener("keydown",e=>{ if(e.key==="Escape") closeDialog(); });
+  $("p-add").addEventListener("click",addPlayer);
+  $("players-list").addEventListener("input",e=>{
+    const row=e.target.closest(".prow"); if(!row) return; const id=row.dataset.id;
+    if(e.target.matches("[data-name]")) savePlayerSoon(id,{name:e.target.value.trim().slice(0,40)||"Unnamed"});
+    if(e.target.matches("[data-color]")) savePlayerSoon(id,{color:e.target.value});
+  });
+  $("players-list").addEventListener("click",e=>{
+    const row=e.target.closest(".prow"); if(!row) return; const id=row.dataset.id; const p=players.find(x=>x.id===id); if(!p) return;
+    if(e.target.closest("[data-up]")) movePlayer(id,-1);
+    if(e.target.closest("[data-down]")) movePlayer(id,1);
+    if(e.target.closest("[data-remove]")) ask("Remove "+p.name+"?","Their past games stay in the log, but they drop off the standings.",async()=>{ try{ await db.doc("players/"+id).delete(); }catch(err){ writeFailed(err); } });
+  });
+  addEventListener("claude:export",e=>{
+    const stats=computeStats().sort((a,b)=>b.wins-a.wins||b.elo-a.elo);
+    e.detail.setRows("#standings",stats.map((s,i)=>({Rank:String(i+1),Player:s.player.name,Wins:String(s.wins),"Games played":String(s.games),"Win %":s.games?Math.round(s.winRate*100)+"%":"",Elo:String(Math.round(s.elo)),"Avg VP":s.games?s.avgVp.toFixed(1):"",Best:String(s.bestVp),Metropolises:String(s.metros),Defender:String(s.defender)})));
+    const pmap={}; players.forEach(p=>pmap[p.id]=p.name);
+    e.detail.setRows("#games-list",games.slice().reverse().map(g=>({Date:g.playedAt,Winner:pmap[g.winner]||"",Scores:(g.players||[]).map(r=>`${pmap[r.id]||"?"} ${r.vp}`).join(", "),Notes:g.notes||""})));
+  });
+}
+// Players list re-renders on every snapshot; keep a focused name field from being rebuilt mid-word.
+const _renderPlayers=renderPlayers;
+renderPlayers=function(){ const a=document.activeElement; if(a&&a.closest&&a.closest("#players-list")&&a.matches("[data-name]")){ return; } _renderPlayers(); };
+})();
+</script>
+</body>
+</html>
