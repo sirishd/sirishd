@@ -8,8 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
-<style>
-:root{
+<style id="css">:root{
   /* Palette drawn from the board: table wood, ocean, parchment tokens, terrain hexes. */
   --wood:#4a2e1a;
   --wood-deep:#2f1c0f;
@@ -156,7 +155,7 @@ label.f{display:block;font-size:14px;color:var(--ink-soft);font-weight:600;margi
 </style>
 </head>
 <body>
-<div class="wrap">
+<template id="shell"><div class="wrap">
   <claude-header>
     <div class="top">
       <h1>Cities &amp; Knights leaderboard<small>Settlers of Catan · 6 players · to 13 points</small></h1>
@@ -169,7 +168,7 @@ label.f{display:block;font-size:14px;color:var(--ink-soft);font-weight:600;margi
       <div class="tools"><claude-people></claude-people><claude-share></claude-share></div>
     </div>
   </claude-header>
-  <p class="status" id="status">Connecting to the shared record…</p>
+  <p class="status" id="status"></p>
 
   <section class="view" id="view-standings">
     <div class="tiles" id="tiles"></div>
@@ -231,7 +230,7 @@ label.f{display:block;font-size:14px;color:var(--ink-soft);font-weight:600;margi
       <div class="players" id="players-list"></div>
       <div class="actions">
         <button type="button" class="ghost" id="p-add">Add player</button>
-        <span class="hint">Changes save as you type. Removing a player keeps their past games in the log.</span>
+        <span class="hint">Name and colour changes save a moment after you stop typing. Removing a player keeps their past games in the log.</span>
       </div>
     </div>
   </section>
@@ -244,24 +243,53 @@ label.f{display:block;font-size:14px;color:var(--ink-soft);font-weight:600;margi
     <div class="actions"><button type="button" class="danger" id="dlg-ok">Delete</button><button type="button" class="ghost" id="dlg-cancel">Keep it</button></div>
   </div>
 </div>
-
-<script>
-(function(){
+</template>
+<div id="app"></div>
+<script id="state" type="application/json">{"players":[{"id":"p1","name":"Sirish","color":"#7b4a2d","order":0},{"id":"p2","name":"Vivaan","color":"#e67e22","order":1},{"id":"p3","name":"Chay","color":"#c0392b","order":2},{"id":"p4","name":"Priya","color":"#f2f2f2","order":3},{"id":"p5","name":"Varunika","color":"#2a6db5","order":4},{"id":"p6","name":"Vritika","color":"#27ae60","order":5}],"games":[]}</script>
+<script id="app-js">(function(){
 "use strict";
+// ---------- canonical source, captured from static text nodes before anything renders ----------
+const JS=document.currentScript.textContent;
+const CSS=document.getElementById("css").textContent;
+const SHELL=document.getElementById("shell").innerHTML;
+const SEARCH="A shared leaderboard for a six-player Settlers of Catan Cities and Knights group. Log each game's victory points, metropolises, Longest Road and Defender of Catan awards per player, then see standings by wins, Elo rating, average points and form. Styled after the Catan board: a wooden table, parchment cards and number-token ranks. Also called a Catan scoreboard, game tracker or standings table.";
+function buildDoc(state){
+  const json=JSON.stringify(state).replace(/</g,"\\u003c");
+  return '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n'+
+    '<title>Cities &amp; Knights leaderboard</title>\n<meta name="claude:search" content="'+SEARCH+'">\n'+
+    '<link rel="preconnect" href="https://fonts.googleapis.com">\n<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'+
+    '<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">\n'+
+    '<style id="css">'+CSS+'</style>\n</head>\n<body>\n'+
+    '<template id="shell">'+SHELL+'</template>\n<div id="app"></div>\n'+
+    '<script id="state" type="application/json">'+json+'<\/script>\n'+
+    '<script id="app-js">'+JS+'<\/script>\n</body>\n</html>\n';
+}
+
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const CATAN_COLORS=["#c0392b","#2a6db5","#f2f2f2","#e67e22","#27ae60","#7b4a2d"];
 const VIEWS=["standings","games","log","players"];
+const DRAFT_KEY="ck-leaderboard-draft";
 
-let db=null, canWrite=true;
-let players=[], games=[];
+// ---------- state ----------
+let state={players:[],games:[]};
+try{ const raw=$("state")&&$("state").textContent; if(raw){ const s=JSON.parse(raw); if(s&&typeof s==="object") state={players:Array.isArray(s.players)?s.players:[],games:Array.isArray(s.games)?s.games:[]}; } }catch(e){}
+let players=state.players, games=state.games;
+function sortData(){
+  players.sort((a,b)=>(a.order??0)-(b.order??0)||String(a.name).localeCompare(String(b.name)));
+  games.sort((a,b)=>String(a.playedAt).localeCompare(String(b.playedAt))||String(a.createdAt||"").localeCompare(String(b.createdAt||"")));
+}
+sortData();
+
+let artifact=null, canWrite=null;   // null until the first save tells us
 let sortKey="wins";
 let editingId=null;
-let draft=null;            // unsaved form values kept across hot reloads
+let draft=null;
 let confirmFn=null;
-let loaded={players:false,games:false};
 
-// ---------- state kept across republishes ----------
+// ---------- boot ----------
+document.getElementById("app").innerHTML=SHELL;
+
 function snapshot(){ return {draft:readForm(), editingId, sortKey}; }
 window.claude?.hot?.snapshot?.(snapshot);
 
@@ -269,9 +297,12 @@ function start(saved){
   if(saved&&saved.draft) draft=saved.draft;
   if(saved&&saved.editingId) editingId=saved.editingId;
   if(saved&&saved.sortKey) sortKey=saved.sortKey;
+  // A draft stashed before a save that lost a conflict race comes back here.
+  try{ const st=sessionStorage.getItem(DRAFT_KEY); if(st){ sessionStorage.removeItem(DRAFT_KEY); const d=JSON.parse(st); if(d&&d.draft){ draft=d.draft; editingId=d.editingId||null; setStatus("Someone else saved first, so the page reloaded. Your unsaved entry is back in the form.",true); location.hash="#log"; } } }catch(e){}
   $("g-date").value=(draft&&draft.date)||todayISO();
   if(draft&&draft.target) $("g-target").value=draft.target;
   if(draft&&draft.notes) $("g-notes").value=draft.notes;
+  if(editingId){ const g=games.find(x=>x.id===editingId); if(g){ $("log-title").textContent="Edit game from "+fmtDate(g.playedAt); $("g-cancel").hidden=false; $("g-save").textContent="Save changes"; } else editingId=null; }
   route();
   addEventListener("hashchange",route);
   bindUI();
@@ -293,34 +324,31 @@ function route(){
   if(v==="log") renderScoreGrid();
 }
 
-// ---------- database ----------
+// ---------- saving: the page is the record ----------
 async function connect(){
-  const timer=setTimeout(()=>{ if(!loaded.players||!loaded.games) setStatus("Still waiting for the shared record. Check your connection, or keep this tab open.",true); },10000);
-  try{ db=await window.claude?.use?.("db"); }catch(e){ db=null; }
-  if(!db){
-    clearTimeout(timer);
-    canWrite=false;
-    setStatus("Read-only: sign in to claude.ai to see and record games.",true);
-    renderAll();
-    return;
-  }
-  const onErr=e=>{ clearTimeout(timer); setStatus("Could not read the shared record: "+(e&&e.message?e.message:"unknown error"),true); };
-  db.collection("players").onSnapshot(snap=>{
-    players=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order??0)-(b.order??0)||String(a.name).localeCompare(String(b.name)));
-    loaded.players=true; if(loaded.games){clearTimeout(timer);setStatus("");}
-    renderAll();
-  },onErr);
-  db.collection("games").onSnapshot(snap=>{
-    games=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.playedAt).localeCompare(String(b.playedAt))||String(a.createdAt||"").localeCompare(String(b.createdAt||"")));
-    loaded.games=true; if(loaded.players){clearTimeout(timer);setStatus("");}
-    renderAll();
-  },onErr);
+  try{ artifact=await window.claude?.use?.("artifact"); }catch(e){ artifact=null; }
+  if(!artifact){ canWrite=false; setStatus("View only. Logging games needs the scorekeeper's sign-in.",false); renderAll(); }
 }
 function setStatus(msg,warn){ const s=$("status"); s.textContent=msg; s.classList.toggle("warn",!!warn); }
-function writeFailed(e){
-  const m=e&&e.message?e.message:String(e);
-  if(/permission|denied|not_granted|not_writer|forbidden/i.test(m)){ canWrite=false; setStatus("You can see the record but not change it. Ask the owner to make you a contributor.",true); renderAll(); }
-  else setStatus("Save failed: "+m,true);
+function readOnly(){ canWrite=false; setStatus("View only. Only the scorekeeper and invited editors can change the record.",false); renderAll(); }
+async function save(label){
+  if(!artifact||canWrite===false) return false;
+  sortData();
+  try{ sessionStorage.setItem(DRAFT_KEY,JSON.stringify({draft:readForm(),editingId})); }catch(e){}
+  setStatus(label||"Saving…",false);
+  try{
+    await artifact.publish(buildDoc({players,games}));
+    return true;   // every open view, this one included, reloads to the new version
+  }catch(e){
+    const code=e&&e.code||"";
+    try{ if(code!=="conflict") sessionStorage.removeItem(DRAFT_KEY); }catch(x){}
+    if(code==="conflict") return false;
+    if(code==="not_writer"||code==="not_granted"||code==="not_declared"||code==="consent_required"||code==="capability_disabled"||code==="capability_removed"){ readOnly(); return false; }
+    if(code==="rate_limited") setStatus("Saving too quickly. Wait a few seconds and try again.",true);
+    else if(code==="too_large") setStatus("The record is too large to save. Ask the scorekeeper to archive old games.",true);
+    else setStatus("Could not save: "+(e&&e.message?e.message:"unknown error")+". Try again.",true);
+    return false;
+  }
 }
 function newId(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 
@@ -381,7 +409,6 @@ function renderStandings(){
   document.querySelectorAll("#standings th[data-sort]").forEach(th=>{ if(th.dataset.sort===key) th.setAttribute("aria-sort","descending"); else th.removeAttribute("aria-sort"); });
   const body=$("standings-body");
   if(!players.length){ body.innerHTML=`<tr><td colspan="12" class="l empty">No players yet. Add them under Players.</td></tr>`; $("standings-sub").textContent=""; return; }
-  const maxVal=Math.max(...stats.map(s=>s[key]));
   body.innerHTML=stats.map((s,i)=>{
     const rank=i+1;
     const pips=Math.min(s.wins,6);
@@ -414,26 +441,30 @@ function renderGames(){
   $("games-sub").textContent=games.length?`${games.length} game${games.length===1?"":"s"}, newest first`:"";
   if(!games.length){ list.innerHTML=`<li class="empty">No games logged yet. Use “Log a game” after your next session.</li>`; return; }
   const pmap={}; players.forEach(p=>pmap[p.id]=p);
+  const writer=canWrite!==false;
   list.innerHTML=games.slice().reverse().map(g=>{
     const rows=(g.players||[]).filter(r=>r&&r.vp!=null).slice().sort((a,b)=>(+b.vp)-(+a.vp));
     const w=pmap[g.winner]||{name:"Unknown",color:"#999"};
     return `<li class="game" data-id="${esc(g.id)}">
       <div class="hd"><span class="date">${esc(fmtDate(g.playedAt))}</span><span class="win" style="--c:${esc(w.color||"#999")}">${esc(w.name)} won</span><span class="muted">to ${esc(g.target||13)}</span></div>
       <div class="bd">${rows.map(r=>{const p=pmap[r.id]||{name:"Former player",color:"#999"};const x=[];if(+r.metros)x.push(`${+r.metros} metro${+r.metros===1?"":"s"}`);if(g.longestRoad===r.id)x.push("road");if(+r.defender)x.push(`${+r.defender} def`);return `<span class="chip"><span class="sw" style="background:${esc(p.color||"#999")}"></span>${esc(p.name)} <b>${esc(r.vp)}</b>${x.length?`<span class="x">${esc(x.join(", "))}</span>`:""}</span>`;}).join("")}</div>
-      <div class="ft">${g.notes?`<span class="note">${esc(g.notes)}</span>`:""}${canWrite?`<button type="button" class="ghost small" data-edit="${esc(g.id)}">Edit</button><button type="button" class="ghost small" data-del="${esc(g.id)}">Delete</button>`:""}</div>
+      <div class="ft">${g.notes?`<span class="note">${esc(g.notes)}</span>`:""}${writer?`<button type="button" class="ghost small" data-edit="${esc(g.id)}">Edit</button><button type="button" class="ghost small" data-del="${esc(g.id)}">Delete</button>`:""}</div>
     </li>`;
   }).join("");
 }
 
 function renderPlayers(){
   const el=$("players-list");
+  const a=document.activeElement;
+  if(a&&a.closest&&a.closest("#players-list")&&a.matches("[data-name]")) return;   // never rebuild a name field mid-word
+  const dis=canWrite===false?"disabled":"";
   if(!players.length){ el.innerHTML=`<p class="empty">No players yet. Add the six of you below.</p>`; }
   else el.innerHTML=players.map(p=>`<div class="prow" data-id="${esc(p.id)}">
-      <input type="color" value="${esc(p.color||"#999999")}" aria-label="Colour for ${esc(p.name)}" data-color ${canWrite?"":"disabled"}>
-      <input type="text" value="${esc(p.name)}" aria-label="Player name" data-name maxlength="40" ${canWrite?"":"disabled"}>
-      <span style="display:flex;gap:6px"><button type="button" class="ghost small" data-up title="Move up">↑</button><button type="button" class="ghost small" data-down title="Move down">↓</button><button type="button" class="ghost small" data-remove ${canWrite?"":"disabled"}>Remove</button></span>
+      <input type="color" value="${esc(p.color||"#999999")}" aria-label="Colour for ${esc(p.name)}" data-color ${dis}>
+      <input type="text" value="${esc(p.name)}" aria-label="Player name" data-name maxlength="40" ${dis}>
+      <span style="display:flex;gap:6px"><button type="button" class="ghost small" data-up title="Move up" ${dis}>↑</button><button type="button" class="ghost small" data-down title="Move down" ${dis}>↓</button><button type="button" class="ghost small" data-remove ${dis}>Remove</button></span>
     </div>`).join("");
-  $("p-add").disabled=!canWrite;
+  $("p-add").disabled=canWrite===false;
 }
 
 function renderScoreGrid(){
@@ -447,8 +478,8 @@ function renderScoreGrid(){
       <input type="number" min="0" max="10" inputmode="numeric" data-defender="${esc(p.id)}" id="de-${esc(p.id)}" value="${r.defender??""}" placeholder="0" aria-label="Defender points for ${esc(p.name)}">
       <div class="w"><input type="checkbox" name="road" value="${esc(p.id)}" id="rd-${esc(p.id)}" ${d.road===p.id?"checked":""} aria-label="${esc(p.name)} held Longest Road"></div>
       <div class="w"><input type="radio" name="winner" value="${esc(p.id)}" id="wn-${esc(p.id)}" ${d.winner===p.id?"checked":""} aria-label="${esc(p.name)} won"></div>`;}).join("");
-  $("g-save").disabled=!canWrite;
-  $("g-msg").textContent=canWrite?"":"Read-only: you cannot save games.";
+  $("g-save").disabled=canWrite===false;
+  $("g-msg").textContent=canWrite===false?"View only: you cannot save games.":"";
 }
 
 // ---------- form ----------
@@ -485,7 +516,7 @@ function loadGame(g){
 }
 async function saveGame(ev){
   ev.preventDefault();
-  if(!db||!canWrite) return;
+  if(canWrite===false) return;
   const f=readForm();
   const rows=Object.entries(f.rows).filter(([,r])=>r.vp!=null).map(([id,r])=>({id,vp:r.vp,metros:r.metros||0,defender:r.defender||0}));
   const msg=$("g-msg");
@@ -494,13 +525,15 @@ async function saveGame(ev){
   if(!f.winner||!rows.some(r=>r.id===f.winner)){ msg.textContent="Choose the winner (needed when scores tie)."; return; }
   const win=rows.find(r=>r.id===f.winner); const target=+f.target||13;
   if(win.vp<target&&!confirmSoft(`${playerName(win.id)} is marked the winner with ${win.vp} VP, under the ${target} needed. Save anyway?`)) return;
-  const doc={playedAt:f.date,target,players:rows,winner:f.winner,longestRoad:(f.road&&rows.some(r=>r.id===f.road))?f.road:null,notes:String(f.notes||"").slice(0,500),createdAt:new Date().toISOString()};
-  const id=editingId||newId();
-  if(editingId){ const old=games.find(g=>g.id===editingId); if(old&&old.createdAt) doc.createdAt=old.createdAt; doc.updatedAt=new Date().toISOString(); }
+  if(!artifact){ msg.textContent="Still connecting. Try again in a moment."; return; }
+  const doc={id:editingId||newId(),playedAt:f.date,target,players:rows,winner:f.winner,longestRoad:(f.road&&rows.some(r=>r.id===f.road))?f.road:null,notes:String(f.notes||"").slice(0,500),createdAt:new Date().toISOString()};
+  const before=games.slice();
+  if(editingId){ const i=games.findIndex(g=>g.id===editingId); if(i>=0){ doc.createdAt=games[i].createdAt||doc.createdAt; doc.updatedAt=new Date().toISOString(); games[i]=doc; } else games.push(doc); }
+  else games.push(doc);
   $("g-save").disabled=true; msg.textContent="Saving…";
-  try{ await db.doc("games/"+id).set(doc); msg.textContent=""; resetForm(); location.hash="#games"; }
-  catch(e){ writeFailed(e); msg.textContent="Not saved."; }
-  finally{ $("g-save").disabled=!canWrite; }
+  const ok=await save("Saving the game…");
+  if(ok){ try{ sessionStorage.removeItem(DRAFT_KEY); }catch(e){} msg.textContent="Saved. Reloading…"; }
+  else { games.length=0; before.forEach(g=>games.push(g)); msg.textContent=canWrite===false?"View only: you cannot save games.":"Not saved."; $("g-save").disabled=canWrite===false; }
 }
 let softOk=false;
 function confirmSoft(text){ if(softOk){softOk=false;return true;} $("g-msg").textContent=text+" Press Save again to confirm."; softOk=true; return false; }
@@ -509,24 +542,34 @@ function playerName(id){ const p=players.find(p=>p.id===id); return p?p.name:"Un
 // ---------- players ----------
 const pending={};
 function savePlayerSoon(id,patch){
-  if(!db||!canWrite) return;
+  if(canWrite===false) return;
   pending[id]=Object.assign(pending[id]||{},patch);
   clearTimeout(savePlayerSoon.t); savePlayerSoon.t=setTimeout(async()=>{
-    const batch=Object.entries(pending); for(const k in pending) delete pending[k];
-    for(const [pid,p] of batch){ try{ await db.doc("players/"+pid).update(p); }catch(e){ writeFailed(e); } }
-  },500);
+    for(const pid in pending){ const p=players.find(x=>x.id===pid); if(p) Object.assign(p,pending[pid]); delete pending[pid]; }
+    renderAll();
+    await save("Saving players…");
+  },1500);
 }
 async function addPlayer(){
-  if(!db||!canWrite) return;
+  if(canWrite===false) return;
   const id=newId(); const order=players.length?Math.max(...players.map(p=>p.order??0))+1:0;
   const color=CATAN_COLORS[players.length%CATAN_COLORS.length];
-  try{ await db.doc("players/"+id).set({name:"Player "+(players.length+1),color,order,createdAt:new Date().toISOString()}); }catch(e){ writeFailed(e); }
+  players.push({id,name:"Player "+(players.length+1),color,order,createdAt:new Date().toISOString()});
+  renderAll(); await save("Saving players…");
 }
 async function movePlayer(id,dir){
   const i=players.findIndex(p=>p.id===id); const j=i+dir; if(i<0||j<0||j>=players.length) return;
-  const a=players[i], b=players[j];
-  const oa=a.order??i, ob=b.order??j;
-  try{ await db.doc("players/"+a.id).update({order:ob===oa?oa+dir:ob}); await db.doc("players/"+b.id).update({order:oa}); }catch(e){ writeFailed(e); }
+  players.forEach((p,k)=>p.order=k);
+  players[i].order=j; players[j].order=i;
+  sortData(); renderAll(); await save("Saving players…");
+}
+async function removePlayer(id){
+  const i=players.findIndex(p=>p.id===id); if(i<0) return;
+  players.splice(i,1); renderAll(); await save("Saving players…");
+}
+async function deleteGame(id){
+  const i=games.findIndex(g=>g.id===id); if(i<0) return;
+  games.splice(i,1); renderAll(); await save("Deleting the game…");
 }
 
 // ---------- dialog ----------
@@ -551,7 +594,7 @@ function bindUI(){
     const ed=e.target.closest("[data-edit]"), del=e.target.closest("[data-del]");
     if(ed){ const g=games.find(x=>x.id===ed.dataset.edit); if(g) loadGame(g); }
     if(del){ const g=games.find(x=>x.id===del.dataset.del); if(!g) return;
-      ask("Delete this game?",`${fmtDate(g.playedAt)}, won by ${playerName(g.winner)}. Standings and Elo will be recalculated without it.`,async()=>{ try{ await db.doc("games/"+g.id).delete(); }catch(err){ writeFailed(err); } });
+      ask("Delete this game?",`${fmtDate(g.playedAt)}, won by ${playerName(g.winner)}. Standings and Elo will be recalculated without it.`,()=>deleteGame(g.id));
     }
   });
   $("dlg-ok").addEventListener("click",()=>{ const f=confirmFn; closeDialog(); if(f) f(); });
@@ -568,7 +611,7 @@ function bindUI(){
     const row=e.target.closest(".prow"); if(!row) return; const id=row.dataset.id; const p=players.find(x=>x.id===id); if(!p) return;
     if(e.target.closest("[data-up]")) movePlayer(id,-1);
     if(e.target.closest("[data-down]")) movePlayer(id,1);
-    if(e.target.closest("[data-remove]")) ask("Remove "+p.name+"?","Their past games stay in the log, but they drop off the standings.",async()=>{ try{ await db.doc("players/"+id).delete(); }catch(err){ writeFailed(err); } });
+    if(e.target.closest("[data-remove]")) ask("Remove "+p.name+"?","Their past games stay in the log, but they drop off the standings.",()=>removePlayer(id));
   });
   addEventListener("claude:export",e=>{
     const stats=computeStats().sort((a,b)=>b.wins-a.wins||b.elo-a.elo);
@@ -577,9 +620,6 @@ function bindUI(){
     e.detail.setRows("#games-list",games.slice().reverse().map(g=>({Date:g.playedAt,Winner:pmap[g.winner]||"",Scores:(g.players||[]).map(r=>`${pmap[r.id]||"?"} ${r.vp}`).join(", "),"Longest Road":pmap[g.longestRoad]||"",Notes:g.notes||""})));
   });
 }
-// Players list re-renders on every snapshot; keep a focused name field from being rebuilt mid-word.
-const _renderPlayers=renderPlayers;
-renderPlayers=function(){ const a=document.activeElement; if(a&&a.closest&&a.closest("#players-list")&&a.matches("[data-name]")){ return; } _renderPlayers(); };
 })();
 </script>
 </body>
