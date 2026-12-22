@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cities &amp; Knights leaderboard</title>
-<meta name="claude:search" content="A shared leaderboard for a six-player Settlers of Catan Cities and Knights group. Log each game's victory points, metropolises and Defender of Catan awards per player, then see standings by wins, Elo rating, average points and form. Styled after the Catan board: a wooden table, parchment cards and number-token ranks. Also called a Catan scoreboard, game tracker or standings table.">
+<meta name="claude:search" content="A shared leaderboard for a six-player Settlers of Catan Cities and Knights group. Log each game's victory points, metropolises, Longest Road and Defender of Catan awards per player, then see standings by wins, Elo rating, average points and form. Styled after the Catan board: a wooden table, parchment cards and number-token ranks. Also called a Catan scoreboard, game tracker or standings table.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
@@ -111,7 +111,7 @@ button.small{padding:6px 10px;font-size:14px}
 button:disabled{opacity:.5;cursor:default}
 input,select,textarea{font:inherit;color:var(--ink);background:#fff;border:1.5px solid var(--parchment-deep);border-radius:8px;padding:8px 10px;min-width:0;width:100%}
 input[type=number]{width:72px;text-align:right}
-input[type=radio]{width:auto}
+input[type=radio],input[type=checkbox]{width:auto}
 textarea{resize:vertical}
 label.f{display:block;font-size:14px;color:var(--ink-soft);font-weight:600;margin-bottom:4px}
 .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
@@ -119,7 +119,7 @@ label.f{display:block;font-size:14px;color:var(--ink-soft);font-weight:600;margi
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
 .hint{font-size:14px;color:var(--ink-soft)}
 
-.scoregrid{max-width:620px;display:grid;grid-template-columns:minmax(120px,1fr) 70px 70px 70px 60px;gap:8px 10px;align-items:center;margin:12px 0}
+.scoregrid{max-width:680px;display:grid;grid-template-columns:minmax(120px,1fr) 70px 70px 70px 56px 60px;gap:8px 10px;align-items:center;margin:12px 0}
 .scoregrid .h{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);font-weight:600;text-align:right}
 .scoregrid .h:first-child{text-align:left}
 .scoregrid .n{display:flex;align-items:center;gap:8px;min-width:0}
@@ -127,7 +127,7 @@ label.f{display:block;font-size:14px;color:var(--ink-soft);font-weight:600;margi
 .scoregrid .w{text-align:center}
 .scoregrid input[type=number]{width:100%}
 @media (max-width:520px){
-  .scoregrid{grid-template-columns:minmax(90px,1fr) 58px 58px 58px 44px;gap:6px}
+  .scoregrid{grid-template-columns:minmax(80px,1fr) 52px 52px 52px 40px 44px;gap:5px}
   .scoregrid input[type=number]{padding:8px 6px}
   .top h1 small{display:none}
 }
@@ -186,8 +186,9 @@ label.f{display:block;font-size:14px;color:var(--ink-soft);font-weight:600;margi
             <th data-sort="elo" title="Elo rating from every pairwise result, starting at 1000">Elo</th>
             <th data-sort="avgVp" title="Average victory points per game">Avg VP</th>
             <th data-sort="bestVp" title="Best single-game victory points">Best</th>
-            <th data-sort="metros" title="Metropolises held at game end, all games">Metros</th>
-            <th data-sort="defender" title="Defender of Catan victory points earned, all games">Defender</th>
+            <th data-sort="metroVp" title="Metropolis victory points: 2 per metropolis held at game end, all games">Metro VP</th>
+            <th data-sort="roadVp" title="Longest Road victory points: 2 per game holding it at the end">Road VP</th>
+            <th data-sort="defender" title="Defender of Catan victory points earned, all games">Defender VP</th>
             <th class="l" title="Last five games, newest on the right. Gold is a win, tan a loss.">Form</th>
           </tr></thead>
           <tbody id="standings-body"></tbody>
@@ -212,7 +213,7 @@ label.f{display:block;font-size:14px;color:var(--ink-soft);font-weight:600;margi
           <div><label class="f" for="g-date">Date played</label><input type="date" id="g-date" required></div>
           <div><label class="f" for="g-target">Points to win</label><input type="number" id="g-target" min="10" max="20" value="13"></div>
         </div>
-        <p class="hint" style="margin:14px 0 0">Enter final victory points for everyone who played. Leave VP blank for anyone who sat out. Metros is the number of metropolises held at the end (0 to 3); Defender is the Defender of Catan victory points earned. Both are already counted in VP; they are tracked here for bragging rights.</p>
+        <p class="hint" style="margin:14px 0 0">Enter final victory points for everyone who played. Leave VP blank for anyone who sat out. Metros is the number of metropolises held at the end (0 to 3, worth 2 VP each). Defender is the Defender of Catan victory points earned. Road marks who held Longest Road (2 VP); tap it again to clear it. All of these are already counted in VP; they are tracked here for bragging rights.</p>
         <div class="scoregrid" id="scoregrid"></div>
         <div><label class="f" for="g-notes">Notes</label><textarea id="g-notes" rows="2" placeholder="Barbarians sacked the coast twice. Robber camped on the 8 all night."></textarea></div>
         <div class="actions">
@@ -325,12 +326,12 @@ function newId(){ return Date.now().toString(36)+Math.random().toString(36).slic
 
 // ---------- stats ----------
 function computeStats(){
-  const byId={}; players.forEach(p=>byId[p.id]={player:p,games:0,wins:0,vpTotal:0,bestVp:0,metros:0,defender:0,elo:1000,form:[],streak:0});
+  const byId={}; players.forEach(p=>byId[p.id]={player:p,games:0,wins:0,vpTotal:0,bestVp:0,metros:0,roads:0,defender:0,elo:1000,form:[],streak:0});
   for(const g of games){
     const rows=(g.players||[]).filter(r=>r&&r.vp!=null&&byId[r.id]);
     for(const r of rows){
       const s=byId[r.id]; s.games++; s.vpTotal+=+r.vp||0; s.bestVp=Math.max(s.bestVp,+r.vp||0);
-      s.metros+=+r.metros||0; s.defender+=+r.defender||0;
+      s.metros+=+r.metros||0; s.defender+=+r.defender||0; if(g.longestRoad===r.id) s.roads++;
       const won=g.winner===r.id; if(won) s.wins++;
       s.form.push(won); s.streak=won?(s.streak>=0?s.streak+1:1):(s.streak<=0?s.streak-1:-1);
     }
@@ -345,7 +346,7 @@ function computeStats(){
     }
     for(const id in delta) byId[id].elo+=delta[id];
   }
-  return Object.values(byId).map(s=>({...s,winRate:s.games?s.wins/s.games:0,avgVp:s.games?s.vpTotal/s.games:0}));
+  return Object.values(byId).map(s=>({...s,winRate:s.games?s.wins/s.games:0,avgVp:s.games?s.vpTotal/s.games:0,metroVp:s.metros*2,roadVp:s.roads*2}));
 }
 
 // ---------- render ----------
@@ -379,7 +380,7 @@ function renderStandings(){
   stats.sort((a,b)=>(b[key]-a[key])||(b.elo-a.elo)||(b.wins-a.wins)||a.player.name.localeCompare(b.player.name));
   document.querySelectorAll("#standings th[data-sort]").forEach(th=>{ if(th.dataset.sort===key) th.setAttribute("aria-sort","descending"); else th.removeAttribute("aria-sort"); });
   const body=$("standings-body");
-  if(!players.length){ body.innerHTML=`<tr><td colspan="11" class="l empty">No players yet. Add them under Players.</td></tr>`; $("standings-sub").textContent=""; return; }
+  if(!players.length){ body.innerHTML=`<tr><td colspan="12" class="l empty">No players yet. Add them under Players.</td></tr>`; $("standings-sub").textContent=""; return; }
   const maxVal=Math.max(...stats.map(s=>s[key]));
   body.innerHTML=stats.map((s,i)=>{
     const rank=i+1;
@@ -394,12 +395,13 @@ function renderStandings(){
       <td>${Math.round(s.elo)}</td>
       <td>${s.games?s.avgVp.toFixed(1):"—"}</td>
       <td>${s.games?s.bestVp:"—"}</td>
-      <td>${s.metros}</td>
+      <td>${s.metroVp}</td>
+      <td>${s.roadVp}</td>
       <td>${s.defender}</td>
       <td class="l"><span class="form" aria-label="${esc(formLabel(s.form))}">${formDots(s.form)}</span></td>
     </tr>`;
   }).join("");
-  const labels={wins:"wins",games:"games played",winRate:"win rate",elo:"Elo",avgVp:"average VP",bestVp:"best game",metros:"metropolises",defender:"Defender of Catan"};
+  const labels={wins:"wins",games:"games played",winRate:"win rate",elo:"Elo",avgVp:"average VP",bestVp:"best game",metroVp:"metropolis VP",roadVp:"Longest Road VP",defender:"Defender of Catan VP"};
   $("standings-sub").textContent=`sorted by ${labels[key]||key}`;
 }
 function formDots(form){ const last=form.slice(-5); const pad=5-last.length; return "<i></i>".repeat(pad)+last.map(w=>`<i class="${w?"w":"l"}"></i>`).join(""); }
@@ -417,7 +419,7 @@ function renderGames(){
     const w=pmap[g.winner]||{name:"Unknown",color:"#999"};
     return `<li class="game" data-id="${esc(g.id)}">
       <div class="hd"><span class="date">${esc(fmtDate(g.playedAt))}</span><span class="win" style="--c:${esc(w.color||"#999")}">${esc(w.name)} won</span><span class="muted">to ${esc(g.target||13)}</span></div>
-      <div class="bd">${rows.map(r=>{const p=pmap[r.id]||{name:"Former player",color:"#999"};const x=[];if(+r.metros)x.push(`${+r.metros} metro${+r.metros===1?"":"s"}`);if(+r.defender)x.push(`${+r.defender} def`);return `<span class="chip"><span class="sw" style="background:${esc(p.color||"#999")}"></span>${esc(p.name)} <b>${esc(r.vp)}</b>${x.length?`<span class="x">${esc(x.join(", "))}</span>`:""}</span>`;}).join("")}</div>
+      <div class="bd">${rows.map(r=>{const p=pmap[r.id]||{name:"Former player",color:"#999"};const x=[];if(+r.metros)x.push(`${+r.metros} metro${+r.metros===1?"":"s"}`);if(g.longestRoad===r.id)x.push("road");if(+r.defender)x.push(`${+r.defender} def`);return `<span class="chip"><span class="sw" style="background:${esc(p.color||"#999")}"></span>${esc(p.name)} <b>${esc(r.vp)}</b>${x.length?`<span class="x">${esc(x.join(", "))}</span>`:""}</span>`;}).join("")}</div>
       <div class="ft">${g.notes?`<span class="note">${esc(g.notes)}</span>`:""}${canWrite?`<button type="button" class="ghost small" data-edit="${esc(g.id)}">Edit</button><button type="button" class="ghost small" data-del="${esc(g.id)}">Delete</button>`:""}</div>
     </li>`;
   }).join("");
@@ -438,11 +440,12 @@ function renderScoreGrid(){
   const grid=$("scoregrid");
   const d=draft||{};
   if(!players.length){ grid.innerHTML=`<p class="empty" style="grid-column:1/-1">Add players first, under Players.</p>`; return; }
-  grid.innerHTML=`<div class="h">Player</div><div class="h">VP</div><div class="h">Metros</div><div class="h">Defender</div><div class="h" style="text-align:center">Winner</div>`+
+  grid.innerHTML=`<div class="h">Player</div><div class="h">VP</div><div class="h">Metros</div><div class="h">Defender</div><div class="h" style="text-align:center">Road</div><div class="h" style="text-align:center">Winner</div>`+
     players.map(p=>{const r=(d.rows&&d.rows[p.id])||{};return `<div class="n"><span class="swatch" style="background:${esc(p.color||"#999")}"></span><span>${esc(p.name)}</span></div>
       <input type="number" min="0" max="30" inputmode="numeric" data-vp="${esc(p.id)}" id="vp-${esc(p.id)}" value="${r.vp??""}" aria-label="Victory points for ${esc(p.name)}">
       <input type="number" min="0" max="3" inputmode="numeric" data-metros="${esc(p.id)}" id="me-${esc(p.id)}" value="${r.metros??""}" placeholder="0" aria-label="Metropolises for ${esc(p.name)}">
       <input type="number" min="0" max="10" inputmode="numeric" data-defender="${esc(p.id)}" id="de-${esc(p.id)}" value="${r.defender??""}" placeholder="0" aria-label="Defender points for ${esc(p.name)}">
+      <div class="w"><input type="checkbox" name="road" value="${esc(p.id)}" id="rd-${esc(p.id)}" ${d.road===p.id?"checked":""} aria-label="${esc(p.name)} held Longest Road"></div>
       <div class="w"><input type="radio" name="winner" value="${esc(p.id)}" id="wn-${esc(p.id)}" ${d.winner===p.id?"checked":""} aria-label="${esc(p.name)} won"></div>`;}).join("");
   $("g-save").disabled=!canWrite;
   $("g-msg").textContent=canWrite?"":"Read-only: you cannot save games.";
@@ -456,7 +459,8 @@ function readForm(){
     rows[id]={vp:i.value===""?null:+i.value, metros:me&&me.value!==""?+me.value:null, defender:de&&de.value!==""?+de.value:null};
   });
   const w=document.querySelector('#scoregrid input[name=winner]:checked');
-  return {date:$("g-date").value, target:$("g-target").value, notes:$("g-notes").value, rows, winner:w?w.value:null, manualWinner:draft?draft.manualWinner:false};
+  const rd=document.querySelector('#scoregrid input[name=road]:checked');
+  return {date:$("g-date").value, target:$("g-target").value, notes:$("g-notes").value, rows, winner:w?w.value:null, road:rd?rd.value:null, manualWinner:draft?draft.manualWinner:false};
 }
 function syncWinner(){
   // Winner follows the single highest VP until someone picks a winner by hand.
@@ -474,7 +478,7 @@ function resetForm(){
 function loadGame(g){
   editingId=g.id;
   const rows={}; (g.players||[]).forEach(r=>rows[r.id]={vp:r.vp,metros:r.metros??null,defender:r.defender??null});
-  draft={date:g.playedAt,target:g.target||13,notes:g.notes||"",rows,winner:g.winner,manualWinner:true};
+  draft={date:g.playedAt,target:g.target||13,notes:g.notes||"",rows,winner:g.winner,road:g.longestRoad||null,manualWinner:true};
   $("g-date").value=g.playedAt; $("g-target").value=g.target||13; $("g-notes").value=g.notes||"";
   $("log-title").textContent="Edit game from "+fmtDate(g.playedAt); $("g-cancel").hidden=false; $("g-save").textContent="Save changes";
   location.hash="#log"; renderScoreGrid();
@@ -490,7 +494,7 @@ async function saveGame(ev){
   if(!f.winner||!rows.some(r=>r.id===f.winner)){ msg.textContent="Choose the winner (needed when scores tie)."; return; }
   const win=rows.find(r=>r.id===f.winner); const target=+f.target||13;
   if(win.vp<target&&!confirmSoft(`${playerName(win.id)} is marked the winner with ${win.vp} VP, under the ${target} needed. Save anyway?`)) return;
-  const doc={playedAt:f.date,target,players:rows,winner:f.winner,notes:String(f.notes||"").slice(0,500),createdAt:new Date().toISOString()};
+  const doc={playedAt:f.date,target,players:rows,winner:f.winner,longestRoad:(f.road&&rows.some(r=>r.id===f.road))?f.road:null,notes:String(f.notes||"").slice(0,500),createdAt:new Date().toISOString()};
   const id=editingId||newId();
   if(editingId){ const old=games.find(g=>g.id===editingId); if(old&&old.createdAt) doc.createdAt=old.createdAt; doc.updatedAt=new Date().toISOString(); }
   $("g-save").disabled=true; msg.textContent="Saving…";
@@ -538,7 +542,10 @@ function bindUI(){
     if(e.target.matches("[data-vp]")) syncWinner();
     draft=readForm(); $("g-msg").textContent=""; softOk=false;
   });
-  $("scoregrid").addEventListener("change",e=>{ if(e.target.matches("input[name=winner]")){ draft=readForm(); draft.manualWinner=true; } });
+  $("scoregrid").addEventListener("change",e=>{
+    if(e.target.matches("input[name=winner]")){ draft=readForm(); draft.manualWinner=true; }
+    if(e.target.matches("input[name=road]")){ document.querySelectorAll('#scoregrid input[name=road]').forEach(c=>{ if(c!==e.target) c.checked=false; }); draft=readForm(); }
+  });
   ["g-date","g-target","g-notes"].forEach(id=>$(id).addEventListener("input",()=>{ draft=readForm(); }));
   $("games-list").addEventListener("click",e=>{
     const ed=e.target.closest("[data-edit]"), del=e.target.closest("[data-del]");
@@ -565,9 +572,9 @@ function bindUI(){
   });
   addEventListener("claude:export",e=>{
     const stats=computeStats().sort((a,b)=>b.wins-a.wins||b.elo-a.elo);
-    e.detail.setRows("#standings",stats.map((s,i)=>({Rank:String(i+1),Player:s.player.name,Wins:String(s.wins),"Games played":String(s.games),"Win %":s.games?Math.round(s.winRate*100)+"%":"",Elo:String(Math.round(s.elo)),"Avg VP":s.games?s.avgVp.toFixed(1):"",Best:String(s.bestVp),Metropolises:String(s.metros),Defender:String(s.defender)})));
+    e.detail.setRows("#standings",stats.map((s,i)=>({Rank:String(i+1),Player:s.player.name,Wins:String(s.wins),"Games played":String(s.games),"Win %":s.games?Math.round(s.winRate*100)+"%":"",Elo:String(Math.round(s.elo)),"Avg VP":s.games?s.avgVp.toFixed(1):"",Best:String(s.bestVp),"Metro VP":String(s.metroVp),"Road VP":String(s.roadVp),"Defender VP":String(s.defender)})));
     const pmap={}; players.forEach(p=>pmap[p.id]=p.name);
-    e.detail.setRows("#games-list",games.slice().reverse().map(g=>({Date:g.playedAt,Winner:pmap[g.winner]||"",Scores:(g.players||[]).map(r=>`${pmap[r.id]||"?"} ${r.vp}`).join(", "),Notes:g.notes||""})));
+    e.detail.setRows("#games-list",games.slice().reverse().map(g=>({Date:g.playedAt,Winner:pmap[g.winner]||"",Scores:(g.players||[]).map(r=>`${pmap[r.id]||"?"} ${r.vp}`).join(", "),"Longest Road":pmap[g.longestRoad]||"",Notes:g.notes||""})));
   });
 }
 // Players list re-renders on every snapshot; keep a focused name field from being rebuilt mid-word.
