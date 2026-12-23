@@ -388,14 +388,19 @@ function renderAll(){
 function renderTiles(){
   const stats=computeStats();
   const played=games.length;
-  const leader=stats.filter(s=>s.games).sort((a,b)=>b.wins-a.wins||b.elo-a.elo)[0];
+  const ranked=stats.filter(s=>s.games).sort((a,b)=>b.wins-a.wins||b.elo-a.elo);
+  const leader=ranked[0];
+  const coLeaders=leader?ranked.filter(s=>s.wins===leader.wins):[];
+  const winsTile=!leader?{k:"Most wins",v:"—",s:"log a game to start"}
+    :coLeaders.length>1?{k:"Most wins",v:`${coLeaders.length}-way tie`,s:`${coLeaders.map(s=>s.player.name).join(", ")}, ${leader.wins} each`}
+    :{k:"Most wins",v:leader.player.name,s:`${leader.wins} of ${leader.games}`};
   const topElo=stats.filter(s=>s.games).sort((a,b)=>b.elo-a.elo)[0];
   const last=games[games.length-1];
   const lastWinner=last&&players.find(p=>p.id===last.winner);
   const hot=stats.filter(s=>s.streak>=2).sort((a,b)=>b.streak-a.streak)[0];
   const tiles=[
     {k:"Games played",v:played,s:played?`since ${fmtDate(games[0].playedAt)}`:"none yet"},
-    {k:"Most wins",v:leader?leader.player.name:"—",s:leader?`${leader.wins} of ${leader.games}`:"log a game to start"},
+    winsTile,
     {k:"Top Elo",v:topElo?Math.round(topElo.elo):"—",s:topElo?topElo.player.name:""},
     {k:"Last game",v:lastWinner?lastWinner.name:"—",s:last?`won on ${fmtDate(last.playedAt)}`:""},
     {k:"Hot streak",v:hot?hot.player.name:"—",s:hot?`${hot.streak} wins in a row`:"nobody on a run"}
