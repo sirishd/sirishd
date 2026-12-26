@@ -180,7 +180,7 @@ label.f{display:block;font-size:14px;color:var(--ink-soft);font-weight:600;margi
           <thead><tr>
             <th class="l">Rank</th>
             <th class="l">Player</th>
-            <th data-sort="points" title="Season points: 3 for a win, 1 for every game played">Pts</th>
+            <th data-sort="points" title="Season points: 3 for a win, 1 for runner-up, 1 for every game played">Pts</th>
             <th data-sort="wins" title="Games won">Wins</th>
             <th data-sort="games" title="Games played">GP</th>
             <th data-sort="winRate" title="Wins divided by games played">Win %</th>
@@ -196,7 +196,7 @@ label.f{display:block;font-size:14px;color:var(--ink-soft);font-weight:600;margi
           <tbody id="standings-body"></tbody>
         </table>
       </div>
-      <p class="hint" id="standings-hint">Points: 3 for a win and 1 for every game played, so regulars outrank a one-night winner. Click a column heading to sort. Ties on the main column break by Elo. The pips under a rank count that player's wins. Guests are listed once they have played a game.</p>
+      <p class="hint" id="standings-hint">Points: 3 for a win, 1 for runner-up, 1 for every game played, so regulars outrank a one-night winner. Click a column heading to sort. Ties on the main column break by Elo. The pips under a rank count that player's wins. Guests are listed once they have played a game.</p>
     </div>
   </section>
 
@@ -357,7 +357,7 @@ function newId(){ return Date.now().toString(36)+Math.random().toString(36).slic
 
 // ---------- stats ----------
 function computeStats(){
-  const byId={}; players.forEach(p=>byId[p.id]={player:p,games:0,wins:0,vpTotal:0,bestVp:0,metros:0,roads:0,defender:0,elo:1000,form:[],streak:0});
+  const byId={}; players.forEach(p=>byId[p.id]={player:p,games:0,wins:0,vpTotal:0,bestVp:0,metros:0,roads:0,seconds:0,defender:0,elo:1000,form:[],streak:0});
   for(const g of games){
     const rows=(g.players||[]).filter(r=>r&&r.vp!=null&&byId[r.id]);
     for(const r of rows){
@@ -366,6 +366,8 @@ function computeStats(){
       const won=g.winner===r.id; if(won) s.wins++;
       s.form.push(won); s.streak=won?(s.streak>=0?s.streak+1:1):(s.streak<=0?s.streak-1:-1);
     }
+    // Runner-up: the best score among those who did not win; a tie shares it.
+    const others=rows.filter(r=>r.id!==g.winner); if(others.length){ const top2=Math.max(...others.map(r=>+r.vp||0)); others.forEach(r=>{ if((+r.vp||0)===top2) byId[r.id].seconds++; }); }
     // Multiplayer Elo: every pair in the game plays a mini-match; the winner beats everyone.
     const n=rows.length; if(n<2) continue;
     const K=32/(n-1); const delta={};
@@ -377,7 +379,7 @@ function computeStats(){
     }
     for(const id in delta) byId[id].elo+=delta[id];
   }
-  return Object.values(byId).map(s=>({...s,winRate:s.games?s.wins/s.games:0,avgVp:s.games?s.vpTotal/s.games:0,metroVp:s.metros*2,roadVp:s.roads*2,points:3*s.wins+s.games}));
+  return Object.values(byId).map(s=>({...s,winRate:s.games?s.wins/s.games:0,avgVp:s.games?s.vpTotal/s.games:0,metroVp:s.metros*2,roadVp:s.roads*2,points:3*s.wins+s.seconds+s.games}));
 }
 
 // ---------- render ----------
