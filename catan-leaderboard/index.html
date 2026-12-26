@@ -532,9 +532,11 @@ async function saveGame(ev){
   if(rows.length<2){ msg.textContent="Enter victory points for at least two players."; return; }
   if(!f.winner||!rows.some(r=>r.id===f.winner)){ msg.textContent="Choose the winner (needed when scores tie)."; return; }
   const win=rows.find(r=>r.id===f.winner); const target=+f.target||13;
-  if(win.vp<target&&!confirmSoft(`${playerName(win.id)} is marked the winner with ${win.vp} VP, under the ${target} needed. Save anyway?`)) return;
+  const warnings=[];
+  if(win.vp<target) warnings.push(`${playerName(win.id)} is marked the winner with ${win.vp} VP, under the ${target} needed.`);
   const top=rows.reduce((a,r)=>r.vp>a.vp?r:a,rows[0]);
-  if(top.vp>win.vp&&!confirmSoft(`${playerName(top.id)} has ${top.vp} VP but ${playerName(win.id)} is marked the winner. Save anyway?`)) return;
+  if(top.vp>win.vp) warnings.push(`${playerName(top.id)} has ${top.vp} VP but ${playerName(win.id)} is marked the winner.`);
+  if(warnings.length&&!confirmSoft(warnings.join(" ")+" Save anyway?")) return;
   if(!artifact){ msg.textContent="Still connecting. Try again in a moment."; return; }
   const doc={id:editingId||newId(),playedAt:f.date,target,players:rows,winner:f.winner,longestRoad:(f.road&&rows.some(r=>r.id===f.road))?f.road:null,notes:String(f.notes||"").slice(0,500),createdAt:new Date().toISOString()};
   const before=games.slice();
