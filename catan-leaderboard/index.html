@@ -517,7 +517,7 @@ function resetForm(){
 function loadGame(g){
   editingId=g.id;
   const rows={}; (g.players||[]).forEach(r=>rows[r.id]={vp:r.vp,metros:r.metros??null,defender:r.defender??null});
-  draft={date:g.playedAt,target:g.target||13,notes:g.notes||"",rows,winner:g.winner,road:g.longestRoad||null,manualWinner:true};
+  draft={date:g.playedAt,target:g.target||13,notes:g.notes||"",rows,winner:g.winner,road:g.longestRoad||null,manualWinner:false};   // the winner follows the top score again once a VP changes
   $("g-date").value=g.playedAt; $("g-target").value=g.target||13; $("g-notes").value=g.notes||"";
   $("log-title").textContent="Edit game from "+fmtDate(g.playedAt); $("g-cancel").hidden=false; $("g-save").textContent="Save changes";
   location.hash="#log"; renderScoreGrid();
@@ -533,6 +533,8 @@ async function saveGame(ev){
   if(!f.winner||!rows.some(r=>r.id===f.winner)){ msg.textContent="Choose the winner (needed when scores tie)."; return; }
   const win=rows.find(r=>r.id===f.winner); const target=+f.target||13;
   if(win.vp<target&&!confirmSoft(`${playerName(win.id)} is marked the winner with ${win.vp} VP, under the ${target} needed. Save anyway?`)) return;
+  const top=rows.reduce((a,r)=>r.vp>a.vp?r:a,rows[0]);
+  if(top.vp>win.vp&&!confirmSoft(`${playerName(top.id)} has ${top.vp} VP but ${playerName(win.id)} is marked the winner. Save anyway?`)) return;
   if(!artifact){ msg.textContent="Still connecting. Try again in a moment."; return; }
   const doc={id:editingId||newId(),playedAt:f.date,target,players:rows,winner:f.winner,longestRoad:(f.road&&rows.some(r=>r.id===f.road))?f.road:null,notes:String(f.notes||"").slice(0,500),createdAt:new Date().toISOString()};
   const before=games.slice();
