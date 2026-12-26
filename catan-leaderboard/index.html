@@ -93,6 +93,7 @@ tbody tr:last-child td{border-bottom:0}
 .player{display:flex;align-items:center;gap:10px;min-width:0}
 .swatch{width:14px;height:14px;border-radius:3px;flex:0 0 auto;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
 .pname{font-weight:700;font-size:17px}
+.tag{font-size:11px;text-transform:uppercase;letter-spacing:.06em;background:var(--parchment-deep);border-radius:4px;padding:1px 5px;color:var(--ink-soft);font-weight:700;margin-left:6px;vertical-align:middle}
 .form{display:inline-flex;gap:3px;vertical-align:middle}
 .form i{width:9px;height:9px;border-radius:50%;display:block;background:var(--parchment-deep);box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
 .form i.w{background:var(--wheat)}
@@ -194,7 +195,7 @@ label.f{display:block;font-size:14px;color:var(--ink-soft);font-weight:600;margi
           <tbody id="standings-body"></tbody>
         </table>
       </div>
-      <p class="hint" id="standings-hint">Click a column heading to sort. Ties on the main column break by Elo. The pips under a rank count that player's wins.</p>
+      <p class="hint" id="standings-hint">Click a column heading to sort. Ties on the main column break by Elo. The pips under a rank count that player's wins. Guests are listed once they have played a game.</p>
     </div>
   </section>
 
@@ -246,7 +247,7 @@ label.f{display:block;font-size:14px;color:var(--ink-soft);font-weight:600;margi
 </div>
 </template>
 <div id="app"></div>
-<script id="state" type="application/json">{"players":[{"id":"p1","name":"Sirish","color":"#7b4a2d","order":0},{"id":"p2","name":"Vivaan","color":"#e67e22","order":1},{"id":"p3","name":"Chay","color":"#c0392b","order":2},{"id":"p4","name":"Priya","color":"#f2f2f2","order":3},{"id":"p5","name":"Varunika","color":"#2a6db5","order":4},{"id":"p6","name":"Vritika","color":"#27ae60","order":5}],"games":[]}</script>
+<script id="state" type="application/json">{"players":[{"id":"p1","name":"Sirish","color":"#7b4a2d","order":0},{"id":"p2","name":"Vivaan","color":"#e67e22","order":1},{"id":"p3","name":"Chay","color":"#c0392b","order":2},{"id":"p4","name":"Priya","color":"#f2f2f2","order":3},{"id":"p5","name":"Varunika","color":"#2a6db5","order":4},{"id":"p6","name":"Vritika","color":"#27ae60","order":5},{"id":"p7","name":"Dixie","color":"#8e44ad","order":6,"guest":true},{"id":"p8","name":"Aditi","color":"#16a085","order":7,"guest":true},{"id":"p9","name":"Siri","color":"#d4a017","order":8,"guest":true}],"games":[]}</script>
 <script id="app-js">(function(){
 "use strict";
 // ---------- canonical source, captured from static text nodes before anything renders ----------
@@ -409,7 +410,7 @@ function renderTiles(){
 }
 
 function renderStandings(){
-  const stats=computeStats();
+  const stats=computeStats().filter(s=>!s.player.guest||s.games>0);   // guests join the table once they have played
   const key=sortKey;
   stats.sort((a,b)=>(b[key]-a[key])||(b.elo-a.elo)||(b.wins-a.wins)||a.player.name.localeCompare(b.player.name));
   document.querySelectorAll("#standings th[data-sort]").forEach(th=>{ if(th.dataset.sort===key) th.setAttribute("aria-sort","descending"); else th.removeAttribute("aria-sort"); });
@@ -421,7 +422,7 @@ function renderStandings(){
     const hot=rank===1&&s.games>0;
     return `<tr>
       <td class="l"><span class="token${hot?" hot":""}" title="Rank ${rank}, ${s.wins} wins">${rank}<span class="pips">${"<i></i>".repeat(pips)}</span></span></td>
-      <td class="l"><div class="player"><span class="swatch" style="background:${esc(s.player.color||"#999")}"></span><span class="pname">${esc(s.player.name)}</span></div></td>
+      <td class="l"><div class="player"><span class="swatch" style="background:${esc(s.player.color||"#999")}"></span><span class="pname">${esc(s.player.name)}${s.player.guest?'<span class="tag">guest</span>':""}</span></div></td>
       <td>${s.wins}</td>
       <td>${s.games}</td>
       <td>${s.games?Math.round(s.winRate*100)+"%":"—"}</td>
@@ -469,7 +470,7 @@ function renderPlayers(){
   else el.innerHTML=players.map(p=>`<div class="prow" data-id="${esc(p.id)}">
       <input type="color" value="${esc(p.color||"#999999")}" aria-label="Colour for ${esc(p.name)}" data-color ${dis}>
       <input type="text" value="${esc(p.name)}" aria-label="Player name" data-name maxlength="40" ${dis}>
-      <span style="display:flex;gap:6px"><button type="button" class="ghost small" data-up title="Move up" ${dis}>↑</button><button type="button" class="ghost small" data-down title="Move down" ${dis}>↓</button><button type="button" class="ghost small" data-remove ${dis}>Remove</button></span>
+      <span style="display:flex;gap:6px;align-items:center"><label class="hint" style="display:flex;align-items:center;gap:4px;margin-right:4px"><input type="checkbox" data-guest ${p.guest?"checked":""} ${dis}> Guest</label><button type="button" class="ghost small" data-up title="Move up" ${dis}>↑</button><button type="button" class="ghost small" data-down title="Move down" ${dis}>↓</button><button type="button" class="ghost small" data-remove ${dis}>Remove</button></span>
     </div>`).join("");
   $("p-add").disabled=canWrite===false;
 }
@@ -479,7 +480,7 @@ function renderScoreGrid(){
   const d=draft||{};
   if(!players.length){ grid.innerHTML=`<p class="empty" style="grid-column:1/-1">Add players first, under Players.</p>`; return; }
   grid.innerHTML=`<div class="h">Player</div><div class="h">VP</div><div class="h">Metros</div><div class="h">Defender</div><div class="h" style="text-align:center">Road</div><div class="h" style="text-align:center">Winner</div>`+
-    players.map(p=>{const r=(d.rows&&d.rows[p.id])||{};return `<div class="n"><span class="swatch" style="background:${esc(p.color||"#999")}"></span><span>${esc(p.name)}</span></div>
+    players.map(p=>{const r=(d.rows&&d.rows[p.id])||{};return `<div class="n"><span class="swatch" style="background:${esc(p.color||"#999")}"></span><span>${esc(p.name)}${p.guest?'<span class="tag">guest</span>':""}</span></div>
       <input type="number" min="0" max="30" inputmode="numeric" data-vp="${esc(p.id)}" id="vp-${esc(p.id)}" value="${r.vp??""}" aria-label="Victory points for ${esc(p.name)}">
       <input type="number" min="0" max="3" inputmode="numeric" data-metros="${esc(p.id)}" id="me-${esc(p.id)}" value="${r.metros??""}" placeholder="0" aria-label="Metropolises for ${esc(p.name)}">
       <input type="number" min="0" max="10" inputmode="numeric" data-defender="${esc(p.id)}" id="de-${esc(p.id)}" value="${r.defender??""}" placeholder="0" aria-label="Defender points for ${esc(p.name)}">
@@ -613,6 +614,7 @@ function bindUI(){
     const row=e.target.closest(".prow"); if(!row) return; const id=row.dataset.id;
     if(e.target.matches("[data-name]")) savePlayerSoon(id,{name:e.target.value.trim().slice(0,40)||"Unnamed"});
     if(e.target.matches("[data-color]")) savePlayerSoon(id,{color:e.target.value});
+    if(e.target.matches("[data-guest]")) savePlayerSoon(id,{guest:e.target.checked});
   });
   $("players-list").addEventListener("click",e=>{
     const row=e.target.closest(".prow"); if(!row) return; const id=row.dataset.id; const p=players.find(x=>x.id===id); if(!p) return;
