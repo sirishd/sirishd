@@ -185,6 +185,7 @@ label.f{display:block;font-size:14px;color:var(--ink-soft);font-weight:600;margi
             <th data-sort="games" title="Games played">GP</th>
             <th data-sort="winRate" title="Wins divided by games played">Win %</th>
             <th data-sort="elo" title="Elo rating from every pairwise result, starting at 1000">Elo</th>
+            <th data-sort="vpTotal" title="Victory points scored across all games">Total VP</th>
             <th data-sort="avgVp" title="Average victory points per game">Avg VP</th>
             <th data-sort="bestVp" title="Best single-game victory points">Best</th>
             <th data-sort="metroVp" title="Metropolis victory points: 2 per metropolis held at game end, all games">Metro VP</th>
@@ -418,7 +419,7 @@ function renderStandings(){
   stats.sort((a,b)=>(b[key]-a[key])||(b.elo-a.elo)||(b.wins-a.wins)||a.player.name.localeCompare(b.player.name));
   document.querySelectorAll("#standings th[data-sort]").forEach(th=>{ if(th.dataset.sort===key) th.setAttribute("aria-sort","descending"); else th.removeAttribute("aria-sort"); });
   const body=$("standings-body");
-  if(!players.length){ body.innerHTML=`<tr><td colspan="14" class="l empty">No players yet. Add them under Players.</td></tr>`; $("standings-sub").textContent=""; return; }
+  if(!players.length){ body.innerHTML=`<tr><td colspan="15" class="l empty">No players yet. Add them under Players.</td></tr>`; $("standings-sub").textContent=""; return; }
   body.innerHTML=stats.map((s,i)=>{
     const rank=i+1;
     const pips=Math.min(s.wins,6);
@@ -431,6 +432,7 @@ function renderStandings(){
       <td>${s.games}</td>
       <td>${s.games?Math.round(s.winRate*100)+"%":"—"}</td>
       <td>${Math.round(s.elo)}</td>
+      <td>${s.vpTotal}</td>
       <td>${s.games?s.avgVp.toFixed(1):"—"}</td>
       <td>${s.games?s.bestVp:"—"}</td>
       <td>${s.metroVp}</td>
@@ -440,7 +442,7 @@ function renderStandings(){
       <td class="l"><span class="form" aria-label="${esc(formLabel(s.form))}">${formDots(s.form)}</span></td>
     </tr>`;
   }).join("");
-  const labels={points:"season points",wins:"wins",games:"games played",winRate:"win rate",elo:"Elo",avgVp:"average VP",bestVp:"best game",metroVp:"metropolis VP",roads:"Longest Road held",roadVp:"Longest Road VP",defender:"Defender of Catan VP"};
+  const labels={points:"season points",wins:"wins",games:"games played",winRate:"win rate",elo:"Elo",vpTotal:"total VP",avgVp:"average VP",bestVp:"best game",metroVp:"metropolis VP",roads:"Longest Road held",roadVp:"Longest Road VP",defender:"Defender of Catan VP"};
   $("standings-sub").textContent=`sorted by ${labels[key]||key}`;
 }
 function formDots(form){ const last=form.slice(-5); const pad=5-last.length; return "<i></i>".repeat(pad)+last.map(w=>`<i class="${w?"w":"l"}"></i>`).join(""); }
@@ -632,7 +634,7 @@ function bindUI(){
   });
   addEventListener("claude:export",e=>{
     const stats=computeStats().filter(s=>!s.player.guest||s.games>0).sort((a,b)=>b.points-a.points||b.wins-a.wins||b.elo-a.elo);
-    e.detail.setRows("#standings",stats.map((s,i)=>({Rank:String(i+1),Player:s.player.name,Points:String(s.points),Wins:String(s.wins),"Games played":String(s.games),"Win %":s.games?Math.round(s.winRate*100)+"%":"",Elo:String(Math.round(s.elo)),"Avg VP":s.games?s.avgVp.toFixed(1):"",Best:String(s.bestVp),"Metro VP":String(s.metroVp),"Longest Road":String(s.roads),"Road VP":String(s.roadVp),"Defender VP":String(s.defender)})));
+    e.detail.setRows("#standings",stats.map((s,i)=>({Rank:String(i+1),Player:s.player.name,Points:String(s.points),Wins:String(s.wins),"Games played":String(s.games),"Win %":s.games?Math.round(s.winRate*100)+"%":"",Elo:String(Math.round(s.elo)),"Total VP":String(s.vpTotal),"Avg VP":s.games?s.avgVp.toFixed(1):"",Best:String(s.bestVp),"Metro VP":String(s.metroVp),"Longest Road":String(s.roads),"Road VP":String(s.roadVp),"Defender VP":String(s.defender)})));
     const pmap={}; players.forEach(p=>pmap[p.id]=p.name);
     e.detail.setRows("#games-list",games.slice().reverse().map(g=>({Date:g.playedAt,Winner:pmap[g.winner]||"",Scores:(g.players||[]).map(r=>`${pmap[r.id]||"?"} ${r.vp}`).join(", "),"Longest Road":pmap[g.longestRoad]||"",Notes:g.notes||""})));
   });
