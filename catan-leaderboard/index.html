@@ -180,7 +180,7 @@ label.f{display:block;font-size:14px;color:var(--ink-soft);font-weight:600;margi
           <thead><tr>
             <th class="l">Rank</th>
             <th class="l">Player</th>
-            <th data-sort="points" title="Score out of 100: wins 60%, games played 20%, total VP 10%, average VP 10%, each relative to the group's best">Score</th>
+            <th data-sort="points" title="Score out of 100: wins 50%, games played 20%, total VP 15%, average VP 15%, each relative to the group's best">Score</th>
             <th data-sort="wins" title="Games won">Wins</th>
             <th data-sort="games" title="Games played">GP</th>
             <th data-sort="winRate" title="Wins divided by games played">Win %</th>
@@ -197,7 +197,7 @@ label.f{display:block;font-size:14px;color:var(--ink-soft);font-weight:600;margi
           <tbody id="standings-body"></tbody>
         </table>
       </div>
-      <p class="hint" id="standings-hint">Score out of 100: wins count 60%, games played 20%, total VP 10% and average VP 10%, each measured against the group's best, so wins matter most and regular attendance next. Click a column heading to sort. Ties on the main column break by Elo. The pips under a rank count that player's wins. Guests are listed once they have played a game.</p>
+      <p class="hint" id="standings-hint">Score out of 100: wins count 50%, games played 20%, total VP 15% and average VP 15%, each measured against the group's best, so wins matter most and regular attendance next. Click a column heading to sort. Ties on the main column break by Elo. The pips under a rank count that player's wins. Guests are listed once they have played a game.</p>
     </div>
   </section>
 
@@ -379,10 +379,10 @@ function computeStats(){
     for(const id in delta) byId[id].elo+=delta[id];
   }
   const list=Object.values(byId).map(s=>({...s,winRate:s.games?s.wins/s.games:0,avgVp:s.games?s.vpTotal/s.games:0,metroVp:s.metros*2,roadVp:s.roads*2}));
-  // Score out of 100, each part relative to the group's best: wins 60, games played 20, total VP 10, average VP 10.
+  // Score out of 100, each part relative to the group's best: wins 50, games played 20, total VP 15, average VP 15.
   const mx=k=>Math.max(0,...list.map(s=>s[k])); const mW=mx("wins"),mG=mx("games"),mT=mx("vpTotal"),mA=mx("avgVp");
   const part=(v,m,w)=>m>0?w*v/m:0;
-  list.forEach(s=>{ s.points=Math.round(10*(part(s.wins,mW,60)+part(s.games,mG,20)+part(s.vpTotal,mT,10)+part(s.avgVp,mA,10)))/10; });
+  list.forEach(s=>{ s.points=Math.round(10*(part(s.wins,mW,50)+part(s.games,mG,20)+part(s.vpTotal,mT,15)+part(s.avgVp,mA,15)))/10; });
   return list;
 }
 
